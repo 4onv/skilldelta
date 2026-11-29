@@ -43,7 +43,7 @@ export async function prepareDocker(image, { signal } = {}) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]+$/.test(image)) throw new Error('Invalid Docker image reference.');
   const info = await command('docker', ['info', '--format', '{{.OSType}}'], { signal });
   signal?.throwIfAborted();
-  if (info.code !== 0 || !info.output.includes('linux')) throw new Error('Live runs need Docker with Linux containers. Start Docker and retry; `demo` works without Docker.');
+  if (info.code !== 0 || !info.output.includes('linux')) throw new Error('This command needs Docker with Linux containers. Start Docker and retry; `demo` works without Docker.');
   let inspect = await command('docker', ['image', 'inspect', image, '--format', '{{.Id}}'], { signal });
   signal?.throwIfAborted();
   if (inspect.code !== 0) {

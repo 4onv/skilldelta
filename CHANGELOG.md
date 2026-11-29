@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0 — 2026-11-29
+
+- Add `skilldelta verify` to run one task's suite verifier against a local candidate in the normal Docker environment, without configuring a model. A dry run checks inputs without invoking Docker.
+
 ## 0.11.0 — 2026-11-27
 
 - Add the installable `ui-boundaries` preset for stale request state and atomic grid paste. Exercise both verifiers against hand-written reference and faulty solutions and validate the preset after a clean offline install.

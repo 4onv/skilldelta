@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, stat, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, stat, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +51,11 @@ try {
   assert.equal(uiConfig.suite, 'skilldelta/ui-boundaries/suite.json');
   assert.equal(uiConfig.skill, 'skilldelta/ui-boundaries/SKILL.md');
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], ui), /12 provider requests[\s\S]*Validation passed/);
+  const candidate = path.join(directory, 'candidate');
+  await mkdir(candidate);
+  await writeFile(path.join(candidate, 'solution.mjs'), 'export const slugify = () => "synthetic";');
+  const verification = run(bin, ['verify','--suite',path.join(project,'skilldelta','suite.json'),'--task','slugify','--candidate',candidate,'--dry-run','--json']);
+  assert.equal(JSON.parse(verification).status, 'ready');
   assert.ok(!packed.files.some(entry => entry.path.startsWith('test/')), 'Reference implementations must stay out of the package.');
   const readiness = JSON.parse(run(bin, ['doctor','--json'], project, [0,2]));
   for (const name of ['node','config','suite','skill']) assert.equal(readiness.checks.find(check => check.name === name)?.status, 'pass', `Installed doctor failed: ${name}`);

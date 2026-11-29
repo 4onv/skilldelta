@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.11.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.11.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.12.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.12.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.11.0.tgz
+npm install -g ./4onv-skilldelta-0.12.0.tgz
 skilldelta demo
 ```
 
@@ -50,6 +50,8 @@ cd my-evaluation
 ```
 
 This creates `skilldelta.config.json` and a `skilldelta/` directory containing a starter skill and three executable tasks. Existing files are not overwritten. Set `model` and `endpoint` in the config; both start as `null` so you choose the provider explicitly. If your provider needs authentication, set `SKILLDELTA_API_KEY` in your shell. Keep credentials out of config files and command-line arguments.
+
+Writing a benchmark? Use `skilldelta verify --suite suite.json --task TASK --candidate solution` to check one local solution in the same Docker verifier used for evaluations. [Verifier workflow](docs/cli.md#verify-a-local-candidate)
 
 Use `skilldelta init ui-evaluation --preset ui-boundaries` for stale search results and grid paste, or `skilldelta init http-evaluation --preset http-boundaries` for retry, range, and streaming tasks.
 

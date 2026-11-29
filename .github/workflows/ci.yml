@@ -148,4 +148,6 @@ jobs:
       - name: Test isolated verification without model calls
         env:
           SKILLDELTA_DOCKER_TEST: '1'
-        run: node --test test/docker.test.mjs
+        run: |
+          node --test test/docker.test.mjs
+          node --test test/verify.test.mjs

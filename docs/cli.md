@@ -155,6 +155,19 @@ skilldelta report .skilldelta/run/results.json --out .skilldelta/rebuilt
 
 Recalculates the summary and writes `results.json`, `report.html`, and `badge.svg` from an existing result or checkpoint file without model calls or test execution. Without `--out`, it writes beside the input file, provided that directory has no live checkpoint. Use a separate `--out` to rebuild a live run. Existing ordinary report outputs are replaced under a directory lock. Incomplete checkpoints remain inconclusive. Review task titles and metadata before sharing any report.
 
+## Verify a local candidate
+
+```sh
+skilldelta verify --suite suite.json --task my-task --candidate path/to/solution
+skilldelta verify --suite suite.json --task my-task --candidate path/to/solution --dry-run --json
+```
+
+Put all the selected task’s editable files in the candidate directory with their declared relative names. Other files in that directory are ignored. Declared files must resolve inside the candidate directory and be regular UTF-8 files up to 256 KiB each. This command reads the suite and candidate together and does not read project configuration.
+
+Verification uses the task's normal timeout and the same isolated Docker verifier as a live evaluation. The default image is `node:22-alpine`. Use `--image` to select the same image as the live workflow. An uncached image can require a Docker registry download. `--dry-run` validates inputs without Docker or provider calls. No model credentials are needed.
+
+Use a known-good solution to confirm the verifier accepts it, then run a deliberately faulty solution to check that it fails. Exit 0 means pass (or a valid dry run), 1 means the verifier failed, and 2 means invalid input or a runtime setup error. On valid inputs, `--json` returns the task ID, result, file count, and resolved image ID for a real verification. It omits candidate source and raw verifier output. This command does not create a paired evaluation or checkpoint.
+
 ## History and compare
 
 ```sh
