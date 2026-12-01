@@ -158,7 +158,7 @@ Recalculates the summary and writes `results.json`, `report.html`, and `badge.sv
 ## Verify a local candidate
 
 ```sh
-skilldelta verify --suite suite.json --task my-task --candidate path/to/solution
+skilldelta verify --suite suite.json --task my-task --candidate path/to/solution --log verifier.log
 skilldelta verify --suite suite.json --task my-task --candidate path/to/solution --dry-run --json
 ```
 
@@ -166,7 +166,7 @@ Put all the selected task’s editable files in the candidate directory with the
 
 Verification uses the task's normal timeout and the same isolated Docker verifier as a live evaluation. The default image is `node:22-alpine`. Use `--image` to select the same image as the live workflow. An uncached image can require a Docker registry download. `--dry-run` validates inputs without Docker or provider calls. No model credentials are needed.
 
-Use a known-good solution to confirm the verifier accepts it, then run a deliberately faulty solution to check that it fails. Exit 0 means pass (or a valid dry run), 1 means the verifier failed, and 2 means invalid input or a runtime setup error. On valid inputs, `--json` returns the task ID, result, file count, and resolved image ID for a real verification. It omits candidate source and raw verifier output. This command does not create a paired evaluation or checkpoint.
+Use a known-good solution to confirm the verifier accepts it, then run a deliberately faulty solution to check that it fails. Exit 0 means pass (or a valid dry run), 1 means the verifier failed, and 2 means invalid input or a runtime setup error. On valid inputs, `--json` returns the task ID, result, file count, and resolved image ID for a real verification. It omits candidate source and raw verifier output. Use `--log FILE` on a real verification to save the first 64,000 captured characters of combined test output to a new local file, with terminal control characters removed. This can contain verifier assertions or data printed by the candidate. Keep it local unless you have reviewed it. Existing files are preserved. The command does not create a paired evaluation or checkpoint.
 
 ## History and compare
 

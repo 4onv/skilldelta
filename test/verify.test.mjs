@@ -51,6 +51,12 @@ test('verify dry run loads nested candidates without Docker or a model configura
     schemaVersion: 1, mode: 'verification', taskId: 'answer', fileCount: 1, status: 'ready',
   });
   assert.equal(await readFile(solution, 'utf8'), 'export const answer = 42;');
+  const log = join(directory, 'unused.log');
+  const invalid = await cli(directory, [...getArgs(candidate), '--dry-run', '--log', log]);
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.stderr, /--log requires a filename and a real verification/);
+  await assert.rejects(readFile(log), { code: 'ENOENT' });
+
 });
 
 test('verify rejects an invalid task, provider flags, invalid image, and unreadable candidate inputs', async t => {
@@ -114,4 +120,27 @@ test('verify CLI runs a local passing and failing solution in Docker with no mod
   assert.equal(negative.code, 1, negative.stderr);
   assert.equal(JSON.parse(negative.stdout).status, 'failed');
   assert.doesNotMatch(positive.stdout + negative.stdout, /SYNTHETIC_TEST_KEY|answer =/);
+});
+
+test('verify writes bounded diagnostics separately and preserves an existing log', {
+  skip: process.env.SKILLDELTA_DOCKER_TEST !== '1', timeout: 120000,
+}, async t => {
+  const { directory, candidate, solution } = await fixture(t);
+  const log = join(directory, 'verifier.log');
+  await writeFile(solution, "console.log('\\x1b[31mSYNTHETIC_LOG_MARKER\\x1b[0m'); export const answer = 0;");
+  const args = [...getArgs(candidate), '--log', log];
+  const failure = await cli(directory, args);
+  assert.equal(failure.code, 1, failure.stderr);
+  assert.equal(JSON.parse(failure.stdout).status, 'failed');
+  assert.doesNotMatch(failure.stdout + failure.stderr, /SYNTHETIC_LOG_MARKER/);
+  const transcript = await readFile(log, 'utf8');
+  assert.match(transcript, /SYNTHETIC_LOG_MARKER/);
+  assert.match(transcript, /not ok \d+ - candidate/);
+  assert.doesNotMatch(transcript, /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/);
+  assert.ok(transcript.length <= 64000);
+
+  const duplicate = await cli(directory, args);
+  assert.equal(duplicate.code, 2);
+  assert.match(duplicate.stderr, /log already exists/);
+  assert.equal(await readFile(log, 'utf8'), transcript);
 });

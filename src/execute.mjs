@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { stripVTControlCharacters } from 'node:util';
 import { safeFile } from './config.mjs';
 
 export function command(executable, args, { timeoutMs = 30000, cwd, env = process.env, signal, input } = {}) {
@@ -61,7 +62,7 @@ export function dockerArgs({ directory, image, name }) {
   if (directory.includes(',')) throw new Error('Temporary directory path cannot contain commas (Docker mount syntax).');
   return ['run', '--rm', '--name', name, '--network', 'none', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '256m', '--memory-swap', '256m', '--cpus', '1', '--pids-limit', '64', '--user', '65534:65534', '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m', '--mount', `type=bind,source=${directory},target=/workspace,readonly`, '--workdir', '/workspace', '--entrypoint', 'node', image, '--test', '--test-reporter=tap', '__skilldelta.test.mjs'];
 }
-export async function checkFiles({ files, testSource, timeoutMs, image, demo = false, signal }) {
+export async function checkFiles({ files, testSource, timeoutMs, image, demo = false, signal, captureOutput = false }) {
   signal?.throwIfAborted();
   const directory = await mkdtemp(path.join(tmpdir(), 'skilldelta-'));
   const name = `skilldelta-${randomUUID()}`;
@@ -84,11 +85,14 @@ export async function checkFiles({ files, testSource, timeoutMs, image, demo = f
       result = await command('docker', dockerArgs({ directory, image, name }), { timeoutMs, signal });
     }
     signal?.throwIfAborted();
-    if (result.timedOut) return { passed: false, status: 'failed', error: 'Test timeout exceeded.' };
-    if (result.missing || result.code === 125 || result.code === 126 || result.code === 127) return { passed: false, status: 'error', error: 'Test runtime could not start.' };
+    const diagnostics = captureOutput ? {
+      output: stripVTControlCharacters(result.output).replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, ''),
+    } : {};
+    if (result.timedOut) return { passed: false, status: 'failed', error: 'Test timeout exceeded.', ...diagnostics };
+    if (result.missing || result.code === 125 || result.code === 126 || result.code === 127) return { passed: false, status: 'error', error: 'Test runtime could not start.', ...diagnostics };
     const completed = /^ok \d+ - __skilldelta_verifier_completed__\r?$/m.test(result.output);
     const passed = result.code === 0 && completed;
-    return { passed, status: passed ? 'passed' : 'failed', ...(!completed && result.code === 0 ? { error: 'Test process exited before the completion check.' } : {}) };
+    return { passed, status: passed ? 'passed' : 'failed', ...diagnostics, ...(!completed && result.code === 0 ? { error: 'Test process exited before the completion check.' } : {}) };
   } finally {
     if (launched) await command('docker', ['rm', '--force', name], { timeoutMs: 10000 });
     await rm(directory, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });

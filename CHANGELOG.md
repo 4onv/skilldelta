@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1 — 2026-12-01
+
+- Save an optional local verifier log with `skilldelta verify --log FILE`. It captures bounded subprocess output for debugging, preserves an existing log file, and keeps command summaries free of raw test output.
+
 ## 0.12.0 — 2026-11-29
 
 - Add `skilldelta verify` to run one task's suite verifier against a local candidate in the normal Docker environment, without configuring a model. A dry run checks inputs without invoking Docker.
