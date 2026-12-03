@@ -56,6 +56,9 @@ try {
   await writeFile(path.join(candidate, 'solution.mjs'), 'export const slugify = () => "synthetic";');
   const verification = run(bin, ['verify','--suite',path.join(project,'skilldelta','suite.json'),'--task','slugify','--candidate',candidate,'--dry-run','--json']);
   assert.equal(JSON.parse(verification).status, 'ready');
+  const starter = JSON.parse(run(bin, ['verify','--task','slugify','--starter','--dry-run','--json'], project));
+  assert.equal(starter.status, 'ready');
+  assert.equal(starter.source, 'starter');
   assert.ok(!packed.files.some(entry => entry.path.startsWith('test/')), 'Reference implementations must stay out of the package.');
   const readiness = JSON.parse(run(bin, ['doctor','--json'], project, [0,2]));
   for (const name of ['node','config','suite','skill']) assert.equal(readiness.checks.find(check => check.name === name)?.status, 'pass', `Installed doctor failed: ${name}`);

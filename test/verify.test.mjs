@@ -22,7 +22,8 @@ async function fixture(t) {
   await writeFile(join(directory, 'check.mjs'), verifier);
   await writeFile(join(directory, 'suite.json'), JSON.stringify({
     name: 'Synthetic custom suite',
-    tasks: [{ id: 'answer', title: 'Answer', prompt: 'Export answer = 42.', editableFiles: ['src/solution.mjs'], starter: {}, testFile: 'check.mjs' }],
+    tasks: [{ id: 'answer', title: 'Answer', prompt: 'Export answer = 42.', editableFiles: ['src/solution.mjs'],
+      starter: { 'src/solution.mjs': 'export const answer = 0;' }, testFile: 'check.mjs' }],
   }));
   return { directory, candidate, solution };
 }
@@ -103,7 +104,35 @@ test('verify refuses a declared file that resolves outside the candidate directo
   assert.equal(okay.code, 0, okay.stderr);
 });
 
-test('verify CLI runs a local passing and failing solution in Docker with no model', {
+test('verify resolves project suites and validates starter input', async t => {
+  const { directory, candidate } = await fixture(t);
+  const config = join(directory, 'skilldelta.config.json');
+  await writeFile(config, JSON.stringify({ schemaVersion: 1, suite: 'suite.json', model: null, endpoint: null }));
+  const args = ['--task', 'answer', '--starter', '--dry-run', '--json'];
+  const automatic = await cli(directory, args);
+  assert.equal(automatic.code, 0, automatic.stderr);
+  assert.deepEqual(JSON.parse(automatic.stdout), {
+    schemaVersion: 1, mode: 'verification', taskId: 'answer', fileCount: 1, source: 'starter', status: 'ready',
+  });
+  const external = await cli(candidate, [...args, '--config', config]);
+  assert.equal(external.code, 0, external.stderr);
+  assert.deepEqual(JSON.parse(external.stdout), JSON.parse(automatic.stdout));
+  const conflict = await cli(directory, [...args, '--candidate', candidate]);
+  assert.equal(conflict.code, 2);
+  assert.match(conflict.stderr, /exactly one/);
+  await writeFile(config, '{');
+  assert.equal((await cli(directory, args)).code, 2);
+  assert.equal((await cli(directory, [...getArgs(candidate), '--dry-run'])).code, 0);
+  const suitePath = join(directory, 'suite.json');
+  const suite = JSON.parse(await readFile(suitePath, 'utf8'));
+  suite.tasks[0].starter = {};
+  await writeFile(suitePath, JSON.stringify(suite));
+  const missing = await cli(directory, [...args, '--suite', 'suite.json']);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /no starter files/);
+});
+
+test('verify CLI checks passing, failing, and starter solutions in Docker with no model', {
   skip: process.env.SKILLDELTA_DOCKER_TEST !== '1', timeout: 120000,
 }, async t => {
   const { directory, candidate, solution } = await fixture(t);
@@ -115,6 +144,10 @@ test('verify CLI runs a local passing and failing solution in Docker with no mod
     runtime: '<image>', passed: true, status: 'passed',
   });
   assert.match(JSON.parse(positive.stdout).runtime, /^sha256:[a-f0-9]{64}$/);
+  const starter = await cli(directory, ['--suite', 'suite.json', '--task', 'answer', '--starter', '--json']);
+  assert.equal(starter.code, 1, starter.stderr);
+  assert.equal(JSON.parse(starter.stdout).source, 'starter');
+  assert.equal(JSON.parse(starter.stdout).status, 'failed');
   await writeFile(solution, 'export const answer = 0;');
   const negative = await cli(directory, args);
   assert.equal(negative.code, 1, negative.stderr);

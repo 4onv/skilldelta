@@ -1,6 +1,6 @@
 {
   "name": "@4onv/skilldelta",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Does your agent skill help? Paired coding evaluations with executable tests and shareable reports.",
   "type": "module",
   "license": "MIT",

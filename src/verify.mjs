@@ -4,17 +4,7 @@ import { loadSuite, readSmall } from './config.mjs';
 import { checkFiles, prepareDocker } from './execute.mjs';
 import { validateRunOptions } from './onboarding.mjs';
 
-export async function verifyCandidate({ suite, taskId, candidate, image = 'node:22-alpine', dryRun = false, log, signal }) {
-  if (!suite?.trim() || !taskId?.trim() || !candidate?.trim()) {
-    throw new Error('verify needs --suite, --task, and --candidate.');
-  }
-  if (log !== undefined && (dryRun || !log.trim())) throw new Error('--log requires a filename and a real verification run.');
-  signal?.throwIfAborted();
-  validateRunOptions({ image });
-  const loaded = await loadSuite(suite);
-  const task = loaded.tasks.find(item => item.id === taskId);
-  if (!task) throw new Error('The requested task does not exist in the suite.');
-
+async function candidateEntries(candidate, editableFiles) {
   let root;
   try {
     root = await realpath(candidate);
@@ -24,7 +14,7 @@ export async function verifyCandidate({ suite, taskId, candidate, image = 'node:
   }
 
   const entries = [];
-  for (const name of task.editableFiles) {
+  for (const name of editableFiles) {
     let file;
     try {
       file = await realpath(path.join(root, name));
@@ -38,8 +28,27 @@ export async function verifyCandidate({ suite, taskId, candidate, image = 'node:
     if (!(await stat(file)).isFile()) throw new Error('Candidate input must be a regular file: ' + name);
     entries.push([name, await readSmall(file)]);
   }
+  return entries;
+}
 
-  const receipt = { schemaVersion: 1, mode: 'verification', taskId: task.id, fileCount: entries.length };
+export async function verifyCandidate({ suite, taskId, candidate, starter = false, image = 'node:22-alpine', dryRun = false, log, signal }) {
+  if (!suite?.trim() || !taskId?.trim()) throw new Error('verify needs --suite (or a project config) and --task.');
+  if (starter ? candidate !== undefined : !candidate?.trim()) {
+    throw new Error('Choose exactly one of --candidate DIRECTORY and --starter.');
+  }
+  if (log !== undefined && (dryRun || !log.trim())) throw new Error('--log requires a filename and a real verification run.');
+  signal?.throwIfAborted();
+  validateRunOptions({ image });
+  const loaded = await loadSuite(suite);
+  const task = loaded.tasks.find(item => item.id === taskId);
+  if (!task) throw new Error('The requested task does not exist in the suite.');
+
+  const entries = starter ? Object.entries(task.starter) : await candidateEntries(candidate, task.editableFiles);
+  if (starter && entries.length === 0) throw new Error('The requested task has no starter files.');
+  const receipt = {
+    schemaVersion: 1, mode: 'verification', taskId: task.id, fileCount: entries.length,
+    ...(starter ? { source: 'starter' } : {}),
+  };
   signal?.throwIfAborted();
   if (dryRun) return { ...receipt, status: 'ready' };
   const runtime = await prepareDocker(image, { signal });

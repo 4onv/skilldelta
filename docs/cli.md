@@ -160,9 +160,12 @@ Recalculates the summary and writes `results.json`, `report.html`, and `badge.sv
 ```sh
 skilldelta verify --suite suite.json --task my-task --candidate path/to/solution --log verifier.log
 skilldelta verify --suite suite.json --task my-task --candidate path/to/solution --dry-run --json
+skilldelta verify --task my-task --starter
 ```
 
-Put all the selected task’s editable files in the candidate directory with their declared relative names. Other files in that directory are ignored. Declared files must resolve inside the candidate directory and be regular UTF-8 files up to 256 KiB each. This command reads the suite and candidate together and does not read project configuration.
+Choose either `--candidate DIRECTORY` or `--starter`. A candidate directory must contain the task’s editable files at their declared relative paths. Other files are ignored. Declared files must resolve inside the directory and be regular UTF-8 files up to 256 KiB each. The starter option takes files directly from the suite and requires at least one starter file. Its JSON receipt includes `"source": "starter"`. A failing starter check exits 1, like any other solution that fails the verifier.
+
+Without `--suite`, verification loads `skilldelta.config.json` in the current directory. Use `--config FILE` to select another config. An explicit `--suite` or `--image` overrides the corresponding setting. An explicit `--suite` without `--config` runs independently of any config in the current directory.
 
 Verification uses the task's normal timeout and the same isolated Docker verifier as a live evaluation. The default image is `node:22-alpine`. Use `--image` to select the same image as the live workflow. An uncached image can require a Docker registry download. `--dry-run` validates inputs without Docker or provider calls. No model credentials are needed.
 

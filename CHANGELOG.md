@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0 — 2026-12-03
+
+- Run a suite's declared starter files directly with `skilldelta verify --starter`. Check that a verifier rejects unfinished starter code before an evaluation.
+- Let `verify` read the suite and Docker image from an initialized project. An explicit `--suite` still works on its own.
+
 ## 0.12.1 — 2026-12-01
 
 - Save an optional local verifier log with `skilldelta verify --log FILE`. It captures bounded subprocess output for debugging, preserves an existing log file, and keeps command summaries free of raw test output.
