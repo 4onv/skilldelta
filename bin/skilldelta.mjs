@@ -22,11 +22,17 @@ async function selectedConfig(values) {
   const candidate = path.resolve('skilldelta.config.json');
   try { await stat(candidate); return candidate; } catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
 }
+async function verificationSettings(values) {
+  // Preserve standalone --suite invocations, even in directories with a project config.
+  if (values.config === undefined && values.suite !== undefined) return {};
+  const file = await selectedConfig(values);
+  return file ? loadProjectConfig(file) : {};
+}
 function cliOptions(values) {
   const names = { 'max-output-tokens': 'maxOutputTokens', 'timeout-ms': 'timeoutMs' };
   return Object.fromEntries(Object.entries(values).filter(([name]) => ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'].includes(name)).map(([name,value]) => [names[name] ?? name, ['trials','seed','max-output-tokens','timeout-ms'].includes(name) ? Number(value) : value]));
 }
-const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate and print request count, without network calls\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
+const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate and print request count, without network calls\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
 
 async function save(report, out) {
   await mkdir(out, { recursive: true });
@@ -47,10 +53,31 @@ async function main() {
     process.stdout.write(exportAttemptsCsv(await readCheckpoint(input)));
     return;
   }
-  if (!['demo','run','report','init','doctor','history','compare','verify'].includes(command)) throw new Error(`Unknown command: ${command}`);
+  if (!['demo','run','report','init','doctor','history','compare','verify','tasks'].includes(command)) throw new Error(`Unknown command: ${command}`);
   if (positionals.length > (command==='compare'?3:['report','init','history'].includes(command)?2:1)) throw new Error('Unexpected positional argument.');
-  const accepted = command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume'];
+  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume'];
   for (const key of Object.keys(values)) if (!accepted.includes(key)) throw new Error(`--${key} is not valid for ${command}.`);
+  if (command === 'tasks') {
+    const settings = await verificationSettings(values);
+    const input = values.suite ?? settings.suite;
+    if (!input?.trim()) throw new Error('tasks needs --suite or a project config with a suite.');
+    const suite = await loadSuite(input);
+    const tasks = suite.tasks.map(task => ({
+      id: task.id, title: task.title, editableFiles: task.editableFiles,
+      starterFiles: task.editableFiles.filter(file => Object.hasOwn(task.starter, file)),
+      timeoutMs: task.timeoutMs,
+    }));
+    if (values.json) console.log(JSON.stringify({ schemaVersion: 1, suite: suite.name, tasks }, null, 2));
+    else {
+      console.log(`${tasks.length} task(s) in ${JSON.stringify(suite.name)}`);
+      for (const task of tasks) {
+        console.log(`${task.id}  ${JSON.stringify(task.title)}`);
+        console.log(`  Editable: ${task.editableFiles.join(', ')}`);
+        console.log(`  Starter: ${task.starterFiles.join(', ') || '(none)'} | Timeout: ${task.timeoutMs} ms`);
+      }
+    }
+    return;
+  }
   if (command === 'verify') {
     const controller = new AbortController();
     let exitCode;
@@ -58,10 +85,7 @@ async function main() {
     const onInt = () => stop(130), onTerm = () => stop(143);
     process.on('SIGINT', onInt); process.on('SIGTERM', onTerm);
     try {
-      // Explicit suite invocations keep working independently of ambient config.
-      const configPath = values.config !== undefined || values.suite === undefined
-        ? await selectedConfig(values) : undefined;
-      const settings = configPath ? await loadProjectConfig(configPath) : {};
+      const settings = await verificationSettings(values);
       const result = await verifyCandidate({
         suite: values.suite ?? settings.suite, taskId: values.task, candidate: values.candidate, starter: values.starter,
         image: values.image ?? settings.image, dryRun: values['dry-run'], log: values.log, signal: controller.signal,

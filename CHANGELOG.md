@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0 — 2026-12-05
+
+- Add `skilldelta tasks` to list task IDs, editable files, starter files, and timeouts from an initialized project or standalone suite. JSON output supports benchmark authoring tools.
+
 ## 0.13.0 — 2026-12-03
 
 - Run a suite's declared starter files directly with `skilldelta verify --starter`. Check that a verifier rejects unfinished starter code before an evaluation.

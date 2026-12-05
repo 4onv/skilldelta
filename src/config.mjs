@@ -45,7 +45,7 @@ export async function loadSuite(file) {
   if (!suite || typeof suite.name !== 'string' || !Array.isArray(suite.tasks) || !suite.tasks.length || suite.tasks.length > 50) throw new Error('Suite needs a name and 1–50 tasks.');
   const ids = new Set();
   for (const task of suite.tasks) {
-    if (!task || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(task.id) || ids.has(task.id)) throw new Error('Task IDs must be unique lowercase slugs.');
+    if (!task || typeof task.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(task.id) || ids.has(task.id)) throw new Error('Task IDs must be unique lowercase slugs.');
     ids.add(task.id);
     if (typeof task.title !== 'string' || typeof task.prompt !== 'string' || !task.prompt.trim()) throw new Error(`Task ${task.id} needs a title and prompt.`);
     if (!Array.isArray(task.editableFiles) || !task.editableFiles.length || task.editableFiles.length > 20 || task.editableFiles.some(f => !safeFile(f)) || new Set(task.editableFiles).size !== task.editableFiles.length) throw new Error(`Invalid editableFiles for ${task.id}.`);

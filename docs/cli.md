@@ -155,6 +155,15 @@ skilldelta report .skilldelta/run/results.json --out .skilldelta/rebuilt
 
 Recalculates the summary and writes `results.json`, `report.html`, and `badge.svg` from an existing result or checkpoint file without model calls or test execution. Without `--out`, it writes beside the input file, provided that directory has no live checkpoint. Use a separate `--out` to rebuild a live run. Existing ordinary report outputs are replaced under a directory lock. Incomplete checkpoints remain inconclusive. Review task titles and metadata before sharing any report.
 
+## List benchmark tasks
+
+```sh
+skilldelta tasks
+skilldelta tasks --suite examples/suite.json --json
+```
+
+Lists each task ID, title, editable paths, declared starter paths, and timeout in suite order. The same config discovery and `--suite` precedence apply as for `verify`. It validates the suite and verifier files without executing code or contacting a provider. JSON output uses `schemaVersion: 1` and includes only the suite name and task metadata. Invalid input exits 2.
+
 ## Verify a local candidate
 
 ```sh

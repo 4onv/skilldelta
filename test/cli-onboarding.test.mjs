@@ -39,6 +39,37 @@ test('initialized project uses config-relative files and explicit CLI overrides 
     assert.equal(await readFile(configPath,'utf8'),original);
   } finally { await rm(directory,{recursive:true,force:true,maxRetries:3}); }
 });
+test('tasks lists configured benchmarks without exposing prompts or verifier source', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'skilldelta-tasks-'));
+  t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 3 }));
+  const project = path.join(directory, 'initialized');
+  assert.equal(cli(['init', project], directory).status, 0);
+  const fromProject = cli(['tasks', '--json'], project);
+  assert.equal(fromProject.status, 0, fromProject.stderr);
+  const report = JSON.parse(fromProject.stdout);
+  assert.deepEqual(report.tasks.map(task => task.id), ['slugify', 'chunk', 'unique-by']);
+  assert.deepEqual(report.tasks[1], {
+    id: 'chunk', title: 'Chunk arrays without mutation', editableFiles: ['solution.mjs'],
+    starterFiles: ['solution.mjs'], timeoutMs: 10000,
+  });
+  assert.doesNotMatch(fromProject.stdout, /testSource|testFile|Not implemented|Implement the named export/);
+  const config = path.join(project, 'skilldelta.config.json');
+  const elsewhere = cli(['tasks', '--config', config, '--json'], directory);
+  assert.equal(elsewhere.status, 0, elsewhere.stderr);
+  assert.deepEqual(JSON.parse(elsewhere.stdout), report);
+  const suiteFile = path.join(project, 'skilldelta', 'suite.json');
+  await writeFile(config, '{');
+  const standalone = cli(['tasks', '--suite', suiteFile], project);
+  assert.equal(standalone.status, 0, standalone.stderr);
+  assert.match(standalone.stdout, /chunk.*arrays without mutation/);
+  assert.equal(cli(['tasks'], directory).status, 2);
+  assert.equal(cli(['tasks', '--model', 'synthetic'], project).status, 2);
+  const malformed = JSON.parse(await readFile(suiteFile, 'utf8'));
+  malformed.tasks[0].id = 2;
+  await writeFile(suiteFile, JSON.stringify(malformed));
+  assert.match(cli(['tasks', '--suite', suiteFile], directory).stderr, /unique lowercase slugs/);
+});
+
 test('config validation fails safely before any live execution', async () => {
   const directory = await mkdtemp(path.join(tmpdir(),'skilldelta-config-cli-'));
   try {
