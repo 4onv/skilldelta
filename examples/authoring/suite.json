@@ -1,0 +1,18 @@
+{
+  "name": "Author a literal regex benchmark",
+  "tasks": [
+    {
+      "id": "literal-regexp",
+      "title": "Escape a literal string for a Unicode regex",
+      "prompt": "In solution.mjs, export a default function that takes a string and returns an escaped regular expression fragment. Throw TypeError for non-strings. Escape each of these characters with a backslash: | \\ { } ( ) [ ] ^ $ + * ? and the period. Encode each hyphen as the lowercase four-character escape \\x2d. Preserve every other character verbatim, and return an empty string for an empty string input. The fragment should work both as a Unicode RegExp constructor pattern and inside its character classes.",
+      "editableFiles": [
+        "solution.mjs"
+      ],
+      "starter": {
+        "solution.mjs": "export default function escapeLiteral(value) {\n  return value;\n}\n"
+      },
+      "testFile": "literal-regexp.checks.mjs",
+      "timeoutMs": 10000
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1 — 2026-12-07
+
+- Add a benchmark authoring walkthrough backed by a pinned upstream implementation and a synthetic Unicode shortcut. Verify the controls with Docker and check the bundled suite after offline installation.
+
 ## 0.14.0 — 2026-12-05
 
 - Add `skilldelta tasks` to list task IDs, editable files, starter files, and timeouts from an initialized project or standalone suite. JSON output supports benchmark authoring tools.

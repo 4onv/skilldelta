@@ -1,5 +1,7 @@
 # Example suite
 
+The [benchmark authoring walkthrough](authoring/README.md) shows how to check a real upstream reference, a starter, and a faulty implementation without a model.
+
 Use `skilldelta init NAME --preset http-boundaries` to scaffold a separate benchmark for HTTP and streamed data. [HTTP data boundaries](http-boundaries/README.md)
 
 These three JavaScript tasks have explicit contracts and executable tests. A

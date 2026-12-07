@@ -94,6 +94,21 @@ const uiSuiteUrl = new URL('suite.json', uiDirectory);
 const uiSuite = JSON.parse(await readFile(uiSuiteUrl, 'utf8'));
 const uiVariants = JSON.parse(await readFile(new URL('fixtures/ui-boundary-variants.json', import.meta.url), 'utf8'));
 
+test('authoring benchmark accepts the upstream implementation and detects the hyphen shortcut', async () => {
+  const directory = new URL('authoring/', examplesUrl);
+  const { tasks: [task] } = await loadSuite(fileURLToPath(new URL('suite.json', directory)));
+  const reference = await readFile(new URL('../fixtures/regexp/reference/solution.mjs', import.meta.url), 'utf8');
+  const shortcut = await readFile(new URL('../fixtures/regexp/shortcut/solution.mjs', import.meta.url), 'utf8');
+  const passing = await evaluate(task, { 'solution.mjs': reference }, directory);
+  assert.equal(passing.status, 0, passing.stdout + passing.stderr);
+  const starter = await evaluate(task, task.starter, directory);
+  assert.equal(starter.status, 1, starter.stdout + starter.stderr);
+  const failing = await evaluate(task, { 'solution.mjs': shortcut }, directory);
+  assert.equal(failing.status, 1, failing.stdout + failing.stderr);
+  assert.deepEqual(failing.stdout.match(/^not ok .+$/gm),
+    ['not ok 4 - hyphen uses a hex escape valid inside and outside Unicode classes']);
+});
+
 test('UI benchmark loads both tasks through the normal suite parser', async () => {
   const loaded = await loadSuite(fileURLToPath(uiSuiteUrl));
   assert.deepEqual(loaded.tasks.map(task => task.id), ['latest-search', 'grid-paste']);

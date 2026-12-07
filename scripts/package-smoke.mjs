@@ -62,6 +62,9 @@ try {
   const inventory = JSON.parse(run(bin, ['tasks','--json'], ui));
   assert.equal(inventory.tasks.length, 2);
   assert.ok(inventory.tasks.every(task => task.id && task.editableFiles.length));
+  const authoring = JSON.parse(run(bin, ['tasks','--json','--suite',path.join(installedRoot,'examples/authoring/suite.json')]));
+  assert.deepEqual(authoring.tasks.map(task => task.id), ['literal-regexp']);
+  assert.ok(!packed.files.some(entry => entry.path.startsWith('fixtures/')), 'Authoring control candidates must stay out of the package.');
   assert.ok(!packed.files.some(entry => entry.path.startsWith('test/')), 'Reference implementations must stay out of the package.');
   const readiness = JSON.parse(run(bin, ['doctor','--json'], project, [0,2]));
   for (const name of ['node','config','suite','skill']) assert.equal(readiness.checks.find(check => check.name === name)?.status, 'pass', `Installed doctor failed: ${name}`);

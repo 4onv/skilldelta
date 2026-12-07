@@ -44,6 +44,25 @@ async function cli(directory, args) {
 
 const getArgs = candidate => ['--suite', 'suite.json', '--task', 'answer', '--candidate', candidate, '--json'];
 
+test('authoring example verifies upstream and shortcut candidates in Docker', {
+  skip: process.env.SKILLDELTA_DOCKER_TEST !== '1', timeout: 120000,
+}, async t => {
+  const { directory } = await fixture(t);
+  const suite = fileURLToPath(new URL('../examples/authoring/suite.json', import.meta.url));
+  const base = ['--suite', suite, '--task', 'literal-regexp', '--json'];
+  const log = join(directory, 'shortcut.log');
+  for (const [name, code] of [['reference', 0], ['shortcut', 1]]) {
+    const candidate = fileURLToPath(new URL('../fixtures/regexp/' + name + '/', import.meta.url));
+    const result = await cli(directory, [...base, '--candidate', candidate, ...(code ? ['--log', log] : [])]);
+    assert.equal(result.code, code, result.stderr);
+    assert.equal(JSON.parse(result.stdout).status, code ? 'failed' : 'passed');
+  }
+  const starter = await cli(directory, [...base, '--starter']);
+  assert.equal(starter.code, 1, starter.stderr);
+  assert.equal(JSON.parse(starter.stdout).source, 'starter');
+  assert.match(await readFile(log, 'utf8'), /^not ok \d+ - hyphen uses a hex escape/m);
+});
+
 test('verify dry run loads nested candidates without Docker or a model configuration', async t => {
   const { directory, candidate, solution } = await fixture(t);
   const result = await cli(directory, [...getArgs(candidate), '--dry-run']);
