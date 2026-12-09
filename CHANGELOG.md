@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0 — 2026-12-09
+
+- Add an opt-in worker probe to doctor. Check the bundled Codex worker’s address, local authentication, model label, and timeout before starting an evaluation.
+
 ## 0.14.1 — 2026-12-07
 
 - Add a benchmark authoring walkthrough backed by a pinned upstream implementation and a synthetic Unicode shortcut. Verify the controls with Docker and check the bundled suite after offline installation.

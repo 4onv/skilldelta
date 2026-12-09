@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.14.1.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.14.1)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.15.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.15.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.14.1.tgz
+npm install -g ./4onv-skilldelta-0.15.0.tgz
 skilldelta demo
 ```
 
@@ -60,7 +60,7 @@ skilldelta doctor
 skilldelta run --dry-run
 ```
 
-`doctor` checks local configuration, Node.js, Docker, image availability, and key presence. It does not contact a provider or pull an image. `run --dry-run` validates the evaluation and planned call count without using Docker or a provider. You can also supply the model and endpoint as overrides:
+By default, `doctor` checks local configuration, Node.js, Docker, image availability, and key presence. With `--probe-worker`, it also checks the bundled Codex worker over loopback without a model call. `run --dry-run` validates the evaluation and planned call count without using Docker or a provider. You can also supply the model and endpoint as overrides.
 
 ```sh
 skilldelta run --model YOUR_MODEL --endpoint https://YOUR_PROVIDER/v1/chat/completions --trials 3 --dry-run

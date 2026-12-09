@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { createCodexWorker } from '../src/codex-worker.mjs';
+import { checkCodexWorker } from '../src/codex-health.mjs';
+import { diagnose } from '../src/onboarding.mjs';
 import { generate } from '../src/provider.mjs';
 import { command } from '../src/execute.mjs';
 
@@ -76,6 +80,59 @@ test('worker rejects the wrong model, invalid paths, cross-origin requests and m
   assert.equal(passed.files['solution.mjs'],'export const answer=0;');
 });
 
+test('doctor probes the Codex worker through loopback without starting an attempt',async t=>{
+  let calls=0;
+  const key='SYNTHETIC_WORKER_KEY';
+  const {endpoint,worker}=await fixture(t,{key,onCommand:()=>calls++});
+  const options={endpoint,model:worker.label,adapter:'skilldelta-http-v1',timeoutMs:150000};
+  const commandFn=async()=>({code:1,output:''});
+  const doctor=async(overrides={},env={SKILLDELTA_API_KEY:key},probeWorker=true)=>{
+    const result=await diagnose({options:{...options,...overrides},env,commandFn,probeWorker});
+    assert.doesNotMatch(JSON.stringify(result),/SYNTHETIC_WORKER_KEY/);
+    return result.checks.filter(check=>check.name.startsWith('worker'));
+  };
+  assert.deepEqual(await doctor({}, {}, false),[]);
+  assert.equal((await doctor())[0].status,'pass');
+  assert.match((await doctor({},{}))[0].message,/rejected authentication/);
+  assert.match((await doctor({model:'wrong'}))[0].message,/Model label differs/);
+  assert.deepEqual((await doctor({timeoutMs:10000})).map(check=>[check.name,check.status]),
+    [['worker','pass'],['worker-timeout','warn']]);
+  assert.equal((await doctor({adapter:'chat-completions'}))[0].status,'fail');
+  const crossOrigin=await fetch(endpoint,{headers:{authorization:'Bearer '+key,origin:'https://example.invalid'}});
+  assert.equal(crossOrigin.status,403);
+  assert.equal(calls,0);
+});
+
+test('worker probe rejects nonlocal URLs and does not follow redirects',async t=>{
+  const seen=[];
+  const server=createServer((request,response)=>{
+    seen.push([request.method,request.url]);
+    response.writeHead(307,{location:'/other'}).end('SYNTHETIC_PRIVATE_DETAILS');
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const records=[];
+  const add=(name,status,message)=>records.push({name,status,message});
+  const endpoint='http://127.0.0.1:'+server.address().port+'/evaluate';
+  await checkCodexWorker('https://example.invalid/evaluate','test-key','model',120000,add);
+  await checkCodexWorker(endpoint+'?other=1','test-key','model',120000,add);
+  assert.deepEqual(seen,[]);
+  await checkCodexWorker(endpoint,'test-key','model',120000,add);
+  assert.deepEqual(seen,[['GET','/evaluate']]);
+  assert.ok(records.every(record=>record.status==='fail'));
+  assert.doesNotMatch(JSON.stringify(records),/SYNTHETIC_PRIVATE_DETAILS|test-key/);
+});
+
+test('doctor CLI accepts --probe-worker and reads a matching worker label',async t=>{
+  const {endpoint,worker}=await fixture(t);
+  const bin=fileURLToPath(new URL('../bin/skilldelta.mjs',import.meta.url));
+  const result=await command(process.execPath,[bin,'doctor','--json','--probe-worker',
+    '--adapter','skilldelta-http-v1','--endpoint',endpoint,'--model',worker.label,'--timeout-ms','150000'],
+  {timeoutMs:20000});
+  assert.equal(result.code,2); // No project suite or skill was configured.
+  assert.equal(JSON.parse(result.output).checks.find(check=>check.name==='worker').status,'pass');
+});
+
 test('native errors and worker timeouts return fixed HTTP errors without leaking native logs',async t=>{
   const {request}=await fixture(t,{timeoutMs:1000});
   for(const prompt of ['FAIL_FOR_TEST','HANG_FOR_TEST']){
@@ -105,6 +162,10 @@ test('a disconnected evaluation cancels its subprocess and releases the worker f
     ...request,task:{...request.task,prompt:'HANG_FOR_TEST'},signal:controller.signal,
   }),/abort/i);
   await started.promise;
+  const probe=[];
+  await checkCodexWorker(request.endpoint,undefined,request.model,150000,
+    (name,status)=>probe.push([name,status]));
+  assert.deepEqual(probe,[['worker','warn']]);
   controller.abort();
   await cancelled;
   let recovered=false;

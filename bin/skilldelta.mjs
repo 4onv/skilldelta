@@ -15,7 +15,7 @@ import { defaultAdapter } from '../src/provider.mjs';
 import { verifyCandidate } from '../src/verify.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const onboardingHelp = `Project setup:\n  skilldelta init [DIRECTORY] [--preset edge-cases|http-boundaries|ui-boundaries]\n  skilldelta doctor [--json]        Check configuration, Node, Docker, and key presence (no API calls)\n  skilldelta run [--config FILE]    Load skilldelta.config.json automatically; CLI flags override it\n\nPaths in configuration are relative to the configuration file. Keys stay in SKILLDELTA_API_KEY.\n\n`;
+const onboardingHelp = `Project setup:\n  skilldelta init [DIRECTORY] [--preset edge-cases|http-boundaries|ui-boundaries]\n  skilldelta doctor [--probe-worker] [--json]    Check local readiness without model calls\n  skilldelta run [--config FILE]    Load skilldelta.config.json automatically; CLI flags override it\n\nPaths in configuration are relative to the configuration file. Keys stay in SKILLDELTA_API_KEY.\n\n`;
 
 async function selectedConfig(values) {
   if (values.config !== undefined) return path.resolve(values.config);
@@ -42,7 +42,7 @@ async function save(report, out) {
   console.log(`\n${report.summary.verdict}\nBaseline ${report.summary.baseline.passed}/${report.summary.baseline.total} → Skill ${report.summary.skill.passed}/${report.summary.skill.total}\nReport: ${path.resolve(out, 'report.html')}`);
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','preset','max-task-regression-pp','task','candidate','log'].map(k => [k, { type: 'string' }]).concat(['help','version','dry-run','fail-on-regression','json','resume','starter'].map(k => [k, { type: 'boolean' }]))) });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','preset','max-task-regression-pp','task','candidate','log'].map(k => [k, { type: 'string' }]).concat(['help','version','dry-run','fail-on-regression','json','resume','starter','probe-worker'].map(k => [k, { type: 'boolean' }]))) });
   if (values.version) { console.log(packageInfo.version); return; }
   if (values.help || !positionals.length) { console.log(onboardingHelp + help + '\nSaved evaluations (read-only, no model calls):\n  skilldelta history [DIRECTORY] [--json]\n  skilldelta compare PREVIOUS.json CURRENT.json [--json] [--fail-on-regression] [--max-task-regression-pp N]\n  skilldelta export-csv RESULTS_OR_CHECKPOINT.json\nComparison requires matching evaluation inputs; only the skill may change.\n'); return; }
   const [command, input] = positionals;
@@ -55,7 +55,7 @@ async function main() {
   }
   if (!['demo','run','report','init','doctor','history','compare','verify','tasks'].includes(command)) throw new Error(`Unknown command: ${command}`);
   if (positionals.length > (command==='compare'?3:['report','init','history'].includes(command)?2:1)) throw new Error('Unexpected positional argument.');
-  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume'];
+  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','probe-worker'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume'];
   for (const key of Object.keys(values)) if (!accepted.includes(key)) throw new Error(`--${key} is not valid for ${command}.`);
   if (command === 'tasks') {
     const settings = await verificationSettings(values);
@@ -141,7 +141,7 @@ async function main() {
     console.log(`Created ${initialized.configPath}\nSet model and endpoint in that file, then run skilldelta doctor and skilldelta run --dry-run from the project directory.`); return;
   }
   if (command === 'doctor') {
-    const diagnosis = await diagnose({ configPath: await selectedConfig(values), options: cliOptions(values) });
+    const diagnosis = await diagnose({ configPath: await selectedConfig(values), options: cliOptions(values), probeWorker: values['probe-worker'] });
     if (values.json) console.log(JSON.stringify(diagnosis, null, 2));
     else { for (const check of diagnosis.checks) console.log(`${check.status.toUpperCase()} ${check.name}: ${check.message}`); console.log(diagnosis.ok ? 'Ready for a live run; review any warnings.' : 'Resolve failed checks before a live run.'); }
     if (!diagnosis.ok) process.exitCode = 2; return;

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { integer, loadSkill, loadSuite, readSmall, validateEndpoint } from './config.mjs';
 import { command } from './execute.mjs';
-import { adapterChoices, defaultAdapter, validateAdapter } from './provider.mjs';
+import { adapterChoices, bridgeAdapter, defaultAdapter, validateAdapter } from './provider.mjs';
+import { checkCodexWorker } from './codex-health.mjs';
 
 const examples = fileURLToPath(new URL('../examples/', import.meta.url));
 const presets = {
@@ -122,8 +123,8 @@ export async function initialize(target = '.', { preset = 'edge-cases' } = {}) {
   } finally { await rm(stage, { recursive: true, force: true }); }
 }
 
-/** Check local readiness; never contact a model endpoint, execute tests, or pull images. */
-export async function diagnose({ configPath, cwd = process.cwd(), options = {}, env = process.env, nodeVersion = process.versions.node, commandFn = command } = {}) {
+/** Check local readiness and optionally read metadata from the bundled loopback worker. */
+export async function diagnose({ configPath, cwd = process.cwd(), options = {}, env = process.env, nodeVersion = process.versions.node, commandFn = command, probeWorker = false } = {}) {
   const checks = [];
   const add = (name, status, message) => checks.push({ name, status, message });
   const nodeMatch = typeof nodeVersion === 'string' && /^(\d+)\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/.exec(nodeVersion);
@@ -150,6 +151,14 @@ export async function diagnose({ configPath, cwd = process.cwd(), options = {}, 
   try { validateEndpoint(settings.endpoint); add('endpoint', 'pass', 'Endpoint URL is valid. Connectivity and provider compatibility are not checked.'); }
   catch { add('endpoint', 'fail', 'Set a valid HTTPS endpoint; plaintext HTTP is allowed only for loopback providers.'); }
   add('credentials', typeof env.SKILLDELTA_API_KEY === 'string' && env.SKILLDELTA_API_KEY.trim() ? 'pass' : 'warn', typeof env.SKILLDELTA_API_KEY === 'string' && env.SKILLDELTA_API_KEY.trim() ? 'SKILLDELTA_API_KEY is set. Its value and validity are not inspected.' : 'SKILLDELTA_API_KEY is not set. Only providers that accept unauthenticated requests can run.');
+
+  if (probeWorker) {
+    if (settings.adapter !== bridgeAdapter) {
+      add('worker', 'fail', 'Use --adapter skilldelta-http-v1 with --probe-worker.');
+    } else {
+      await checkCodexWorker(settings.endpoint, env.SKILLDELTA_API_KEY, settings.model, settings.timeoutMs ?? 120000, add);
+    }
+  }
 
   const image = settings.image ?? 'node:22-alpine';
   const imageValid = typeof image === 'string' && image.length <= 512 && imagePattern.test(image);

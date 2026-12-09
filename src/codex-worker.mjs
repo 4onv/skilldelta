@@ -5,6 +5,7 @@ import path from 'node:path';
 import { command } from './execute.mjs';
 import { readSmall, safeFile } from './config.mjs';
 import { makeMessages, parseFiles } from './provider.mjs';
+import { codexWorkerKind } from './codex-health.mjs';
 
 async function defaultExecutable() {
   if (process.platform !== 'win32') return 'codex';
@@ -74,8 +75,17 @@ export async function createCodexWorker({ model, executable, key, timeoutMs = 12
     const send = (status, payload) => {
       if (!response.destroyed) response.writeHead(status, { 'content-type':'application/json' }).end(JSON.stringify(payload));
     };
-    if (request.method !== 'POST' || request.url !== '/evaluate') { send(404,{ error:'Not found.' }); return; }
+    const probe = request.method === 'GET';
+    if ((!probe && request.method !== 'POST') || request.url !== '/evaluate') { send(404,{ error:'Not found.' }); return; }
     if (key && request.headers.authorization !== 'Bearer ' + key) { request.resume(); send(401,{ error:'Unauthorized.' }); return; }
+    if (probe) {
+      request.resume();
+      response.setHeader('cache-control', 'no-store');
+      if (request.headers.origin) { send(403,{ error:'Use the local CLI probe.' }); return; }
+      if (shutdown) { send(503,{ error:'Worker is stopping.' }); return; }
+      send(200,{ schemaVersion:1, kind:codexWorkerKind, model:label, timeoutMs, busy:Boolean(active) });
+      return;
+    }
     if (request.headers.origin || request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
       request.resume(); send(415,{ error:'Send application/json from the evaluation client.' }); return;
     }

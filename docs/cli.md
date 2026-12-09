@@ -51,7 +51,9 @@ skilldelta doctor --config path/to/skilldelta.config.json --json
 
 Checks Node.js, config validity, suite and test-file readability, skill contents, model and endpoint settings, API-key presence, Docker with Linux containers, and local image availability. It accepts the run settings below except `--out`, `--dry-run`, and `--fail-on-regression`, so you can check CLI overrides too.
 
-This is a read-only readiness check: it does not execute tests, call a model, pull an image, or validate API credentials. Docker checks use version, daemon information, and local image inspection. A passing check does not establish provider connectivity or compatibility.
+The default check reads local setup. Docker checks use version, daemon information, and local image inspection. Running doctor never executes tests, calls a model, or pulls an image.
+
+Use `--probe-worker` with the bundled Codex worker and the `skilldelta-http-v1` adapter to check its running address, local bearer authentication, and exact model label. The probe only accepts a `http://127.0.0.1:PORT/evaluate` URL and sends a GET with a three-second deadline. A busy worker or a client timeout at or below the worker’s timeout produces a warning. Provider account authentication and access to the selected model remain live-run checks. [Worker setup](adapters.md#run-the-codex-cli-worker)
 
 Missing `SKILLDELTA_API_KEY` is a warning because some local providers accept unauthenticated requests. A missing local verification image is a warning because a live run may pull it. Missing required settings, invalid inputs, or unavailable Linux Docker produce failing checks and exit code `2`. Warnings alone do not fail the command.
 

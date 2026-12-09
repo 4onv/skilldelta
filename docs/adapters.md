@@ -17,10 +17,13 @@ The worker listens at `http://127.0.0.1:8788/evaluate` and prints a model label 
 ```sh
 skilldelta init codex-evaluation
 cd codex-evaluation
+skilldelta doctor --probe-worker --adapter skilldelta-http-v1 --endpoint http://127.0.0.1:8788/evaluate --model codex/0.167.2/YOUR_CODEX_MODEL --timeout-ms 150000
 skilldelta run --adapter skilldelta-http-v1 --endpoint http://127.0.0.1:8788/evaluate --model codex/0.167.2/YOUR_CODEX_MODEL --timeout-ms 150000 --dry-run
 ```
 
-Remove `--dry-run` to make model requests. The starter evaluation uses three tasks, three trials and two conditions: **18 calls**. Use `--trials 1` for a six-call first run. Keep the adapter, endpoint and exact model label in your config to resume the same evaluation. The default worker timeout is 120 seconds per attempt; the client example allows 150 seconds for that attempt and cleanup.
+The probe reads worker metadata and catches an unreachable port, mismatched local key or model label, a busy worker, and a client timeout that leaves no cleanup time. It sends no task or skill and runs no Codex subprocess. Use the probe with the bundled worker from SkillDelta 0.15.0 or later. Codex account authentication and remote model access are checked when a live attempt runs.
+
+Remove `--dry-run` to make model requests. The starter evaluation makes **18 calls** across three tasks, three trials, and two conditions. Use `--trials 1` for a six-call first run. Keep the adapter, endpoint and exact model label in your config to resume the same evaluation. The default worker timeout is 120 seconds per attempt. The client example allows 150 seconds for that attempt and cleanup.
 
 Each attempt gets a fresh temporary directory containing only declared starter files and an output schema. The worker passes the task and optional skill through stdin to `codex exec --ignore-user-config --ephemeral --skip-git-repo-check --sandbox read-only`, requests structured final file contents, then sends those files to SkillDelta for held-out Docker tests. Codex does not receive the verifier through the worker. Cancellation or timeout terminates the subprocess tree; completed source is removed during cleanup. A cleanup warning names any directory that could not be removed.
 
