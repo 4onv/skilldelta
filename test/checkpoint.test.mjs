@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runEvaluation } from '../src/runner.mjs';
+import { loadSuite, loadSkill } from '../src/config.mjs';
+import { previewResume, runEvaluation } from '../src/runner.mjs';
 import { openRunDirectory, readCheckpoint, atomicJson } from '../src/checkpoint.mjs';
 import { renderReport, renderBadge } from '../src/report.mjs';
 import { generate } from '../src/provider.mjs';
@@ -158,4 +159,65 @@ test('CLI rebuild rejects contradictory progress and empty legacy reports; valid
     assert.equal((await command(process.execPath,[bin,'report',input,'--out',out])).code,0);
     assert.match(await readFile(path.join(out,'badge.svg'),'utf8'),/INCONCLUSIVE/);
   } finally { await rm(directory,{recursive:true,force:true}); }
+});
+
+test('preview counts recorded errors and failures once and returns no task content', async () => {
+  const options = { ...base, image: 'sha256:' + 'a'.repeat(64) };
+  const saved = await runEvaluation(options);
+  saved.results[0] = { ...saved.results[0], status: 'error', passed: false };
+  saved.results[1] = { ...saved.results[1], status: 'failed', passed: false };
+  const complete = previewResume(options, saved);
+  assert.deepEqual(complete, { completed: 4, errors: 1, remaining: 0, next: null, image: options.image });
+  saved.results.length = 2;
+  saved.checkpoint.complete = false;
+  assert.deepEqual(previewResume(options, saved), {
+    completed: 2, errors: 1, remaining: 2, next: { taskId: 'a', condition: 'skill', trial: 2 }, image: options.image,
+  });
+});
+
+test('preview rejects changed settings, incompatible runtimes and corrupt progress', async () => {
+  const options = { ...base, image: 'sha256:' + 'a'.repeat(64) };
+  const saved = await runEvaluation(options);
+  for (const update of [{ model: 'other' }, { trials: 1 }, { image: 'sha256:' + 'b'.repeat(64) }]) {
+    assert.throws(() => previewResume({ ...options, ...update }, saved), /does not match|image ID/);
+  }
+  for (const change of [s => s.checkpoint.complete = false, s => s.checkpoint.expectedResults++, s => s.results.reverse()]) {
+    const bad = structuredClone(saved);
+    change(bad);
+    assert.throws(() => previewResume(options, bad), /does not match|out-of-order/);
+    await assert.rejects(runEvaluation({ ...options, resumeReport: bad }), /does not match|out-of-order/);
+  }
+  assert.throws(() => previewResume(options, { ...saved, mode: 'demo' }), /live checkpoint/);
+});
+
+test('CLI resume preview reads a locked snapshot offline without writing or exposing secrets', async () => {
+  const out = await mkdtemp(path.join(tmpdir(), 'skilldelta-preview-'));
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const suitePath = path.join(root, 'examples/suite.json');
+  const skillPath = path.join(root, 'examples/edge-cases/SKILL.md');
+  const bin = path.join(root, 'bin/skilldelta.mjs');
+  const controller = new AbortController();
+  try {
+    const saved = await runEvaluation({ ...base, suite: await loadSuite(suitePath), skill: await loadSkill(skillPath),
+      image: 'sha256:' + 'a'.repeat(64), signal: controller.signal,
+      onProgress: row => { if (row.phase === 'complete') controller.abort(); } });
+    const file = path.join(out, 'checkpoint.json');
+    await atomicJson(file, saved);
+    const lock = path.join(out, 'run.lock');
+    await writeFile(lock, 'busy');
+    const args = [bin, 'run', '--resume', '--dry-run', '--suite', suitePath, '--skill', skillPath,
+      '--model', base.model, '--endpoint', base.endpoint, '--trials', '2', '--out', out];
+    const env = { ...process.env, SKILLDELTA_API_KEY: '', PATH: '' };
+    const result = await command(process.execPath, args, { cwd: out, env });
+    assert.equal(result.code, 0, result.output);
+    assert.ok(result.output.includes('Remaining provider requests: ' + (saved.checkpoint.expectedResults - 1)));
+    assert.match(result.output, /Next: .* \/ skill \/ trial 1/);
+    assert.doesNotMatch(result.output, /PRIVATE_|model\.example/);
+    assert.deepEqual(await readCheckpoint(file), saved);
+    assert.equal(await readFile(lock, 'utf8'), 'busy');
+    assert.deepEqual((await readdir(out)).sort(), ['checkpoint.json', 'run.lock']);
+    const mismatch = await command(process.execPath, [...args, '--seed', '0'], { cwd: out, env });
+    assert.equal(mismatch.code, 2);
+    assert.doesNotMatch(mismatch.output, /Validation passed/);
+  } finally { await rm(out, { recursive: true, force: true }); }
 });

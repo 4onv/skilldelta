@@ -11,11 +11,11 @@ if (!npmCli || !path.isAbsolute(npmCli)) throw new Error('Run this check with np
 const directory = await mkdtemp(path.join(tmpdir(), 'skilldelta-package-'));
 const env = { ...process.env, npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false' };
 delete env.NODE_TEST_CONTEXT; delete env.NODE_OPTIONS; delete env.SKILLDELTA_API_KEY;
-function run(file, args, cwd = directory, allowedCodes = [0]) {
+function run(file, args, cwd = directory, allowedCodes = [0], stream = 'stdout') {
   const result = spawnSync(process.execPath, [file, ...args], { cwd, env, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
   assert.ifError(result.error);
   assert.ok(allowedCodes.includes(result.status), `Command failed: ${args[0]}\n${result.stderr}\n${result.stdout}`);
-  return result.stdout;
+  return result[stream];
 }
 try {
   const metadata = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -38,6 +38,7 @@ try {
   const project = path.join(directory, 'project');
   run(bin, ['init', project]);
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], project), /Validation passed/);
+  assert.match(run(bin, ['run','--resume','--dry-run','--model','package-test','--endpoint','https://example.com/v1/chat/completions'], project, [2], 'stderr'), /checkpoint\.json/);
   assert.match(run(bin, ['run','--model','package-test','--adapter','skilldelta-http-v1','--endpoint','http://127.0.0.1:8787/evaluate','--dry-run'], project), /Adapter: skilldelta-http-v1[\s\S]*Validation passed/);
   assert.ok((await stat(path.join(installedRoot, 'examples/mock-adapter.mjs'))).isFile());
   const http = path.join(directory, 'http');

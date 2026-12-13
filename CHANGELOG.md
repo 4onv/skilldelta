@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 — 2026-12-13
+
+- Preview remaining requests, recorded errors and the next attempt offline with `run --resume --dry-run`. Both preview and live resume now reject inconsistent progress counts.
+
 ## 0.15.0 — 2026-12-09
 
 - Add an opt-in worker probe to doctor. Check the bundled Codex worker’s address, local authentication, model label, and timeout before starting an evaluation.

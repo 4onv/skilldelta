@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import packageInfo from '../package.json' with { type: 'json' };
 import { loadSuite, loadSkill, integer, validateEndpoint } from '../src/config.mjs';
 import { prepareDocker } from '../src/execute.mjs';
-import { runEvaluation, summarize } from '../src/runner.mjs';
+import { previewResume, runEvaluation, summarize } from '../src/runner.mjs';
 import { renderReport, renderBadge } from '../src/report.mjs';
 import { initialize, diagnose, loadProjectConfig, validateRunOptions } from '../src/onboarding.mjs';
 import { atomicJson, openRunDirectory, readCheckpoint } from '../src/checkpoint.mjs';
@@ -32,7 +32,7 @@ function cliOptions(values) {
   const names = { 'max-output-tokens': 'maxOutputTokens', 'timeout-ms': 'timeoutMs' };
   return Object.fromEntries(Object.entries(values).filter(([name]) => ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'].includes(name)).map(([name,value]) => [names[name] ?? name, ['trials','seed','max-output-tokens','timeout-ms'].includes(name) ? Number(value) : value]));
 }
-const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate and print request count, without network calls\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
+const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
 
 async function save(report, out) {
   await mkdir(out, { recursive: true });
@@ -170,11 +170,26 @@ async function main() {
   const maxOutputTokens = integer(options.maxOutputTokens ?? 4096, 'max-output-tokens', 64, 32768);
   const timeoutMs = integer(options.timeoutMs ?? 120000, 'timeout-ms', 1000, 600000);
   const endpoint = demo ? undefined : validateEndpoint(options.endpoint);
+  const out = options.out ?? (demo ? '.skilldelta/demo' : '.skilldelta/run');
+  const plan = { suite, skill, model: options.model, endpoint, adapter: options.adapter, trials, seed, maxOutputTokens, timeoutMs };
+  const preview = values.resume && values['dry-run']
+    ? previewResume({ ...plan, image: options.image }, await readCheckpoint(path.join(out, 'checkpoint.json')))
+    : null;
+  if (preview) console.log('Resume preview · full plan');
   console.log(`SkillDelta · ${demo ? 'SIMULATED DEMO' : 'live evaluation'}\n${suite.tasks.length} tasks × ${trials} trials × 2 conditions = ${suite.tasks.length * trials * 2} ${demo ? 'fixture checks' : 'provider requests'}\n`);
-  if (values['dry-run']) { console.log(`Adapter: ${options.adapter ?? defaultAdapter}\nMax output tokens per request: ${maxOutputTokens}\nSkill hash: ${skill.sha256}\nValidation passed. No provider requests or Docker commands executed.${values.resume ? '\nResume compatibility is checked during execution after resolving the image; the count above is the full plan.' : ''}`); return; }
+  if (values['dry-run']) {
+    console.log(`Adapter: ${options.adapter ?? defaultAdapter}\nMax output tokens per request: ${maxOutputTokens}\nSkill hash: ${skill.sha256}`);
+    if (preview) {
+      const { completed, remaining, errors, next, image } = preview;
+      console.log(`Completed attempts: ${completed} (${errors} recorded errors)\nRemaining provider requests: ${remaining}`);
+      console.log(next ? `Next: ${next.taskId} / ${next.condition} / trial ${next.trial}` : 'Checkpoint complete.');
+      console.log(`Saved image: ${image}\nLive resume still needs to verify the resolved Docker image and acquire the output lock.`);
+    }
+    console.log('Validation passed. No provider requests or Docker commands executed.');
+    return;
+  }
   if (demo) console.log('Simulated outputs · real tests · not evidence of model performance\n');
   else console.log('Preparing Docker test image. Model requests may incur provider charges.');
-  const out = options.out ?? (demo ? '.skilldelta/demo' : '.skilldelta/run');
   const storage = await openRunDirectory(out, { resume: Boolean(values.resume), artifacts: demo });
   const controller = new AbortController();
   let interruptedCode;
@@ -186,7 +201,7 @@ async function main() {
     const image = demo ? undefined : await prepareDocker(options.image ?? 'node:22-alpine', { signal: controller.signal });
     const demoSolutions = demo ? JSON.parse(await readFile(path.join(root, 'examples/demo-solutions.json'), 'utf8')) : undefined;
     startedEvaluation = true;
-    const report = await runEvaluation({ suite, skill, model: options.model, endpoint, adapter: options.adapter, key: process.env.SKILLDELTA_API_KEY, trials, seed, image, maxOutputTokens, timeoutMs, demoSolutions,
+    const report = await runEvaluation({ ...plan, key: process.env.SKILLDELTA_API_KEY, image, demoSolutions,
       signal: controller.signal, resumeReport: storage?.checkpoint, onCheckpoint: storage?.write,
       onProgress: row => { if (row.phase === 'start') console.log(`  ${row.taskId} / ${row.condition} / trial ${row.trial} …`); else console.log(`    ${row.status.toUpperCase()} (${row.durationMs} ms)`); } });
     await save(report, out);

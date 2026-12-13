@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.15.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.15.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.16.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.16.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.15.0.tgz
+npm install -g ./4onv-skilldelta-0.16.0.tgz
 skilldelta demo
 ```
 
@@ -75,6 +75,7 @@ skilldelta run
 Each completed attempt is saved atomically to `checkpoint.json`. Ctrl+C cancels the active request or verifier, preserves completed work, and writes an explicitly inconclusive partial report. Resume with the same configuration and output directory:
 
 ```sh
+skilldelta run --resume --dry-run  # Check the next task and remaining calls offline
 skilldelta run --resume
 ```
 

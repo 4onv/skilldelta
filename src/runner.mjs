@@ -38,7 +38,8 @@ function schedule(suite, seed, trials) {
 
 function resumeRows(saved, report, steps, planSha256) {
   if (!saved || saved.schemaVersion !== 1 || saved.checkpoint?.version !== 1 || saved.checkpoint.planSha256 !== planSha256 ||
-      typeof saved.id !== 'string' || !saved.id || !Number.isFinite(Date.parse(saved.createdAt)) || !Array.isArray(saved.results) || saved.results.length > steps.length) {
+      typeof saved.id !== 'string' || !saved.id || !Number.isFinite(Date.parse(saved.createdAt)) || !Array.isArray(saved.results) || saved.results.length > steps.length ||
+      saved.checkpoint.expectedResults !== steps.length || saved.checkpoint.complete !== (saved.results.length === steps.length)) {
     throw new Error('Checkpoint does not match this evaluation. Keep suite, skill, tests, model, endpoint, settings and image unchanged.');
   }
   const allowedKeys = new Set(['taskId','taskTitle','trial','condition','passed','status','inputTokens','outputTokens','durationMs','error']);
@@ -56,7 +57,7 @@ function resumeRows(saved, report, steps, planSha256) {
   return rows;
 }
 
-export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, key, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions, onProgress = () => {}, onCheckpoint = async () => {}, resumeReport, signal, generateFn = generate, checkFn = checkFiles }) {
+function evaluationPlan({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions }) {
   validateAdapter(adapter);
   // Old chat-completions checkpoints and comparisons retain their original fingerprints.
   const adapterIdentity = adapter === defaultAdapter ? {} : { adapter };
@@ -64,6 +65,30 @@ export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3
   // Bind the complete evaluation inputs, including hidden test contents, without persisting them.
   const planSha256 = sha256(JSON.stringify({ version: 1, suite, skill, model: model ?? null, seed, trials, endpoint: endpoint ?? null,
     image: image ?? null, maxOutputTokens, timeoutMs, demoSolutions: demoSolutions ?? null, ...adapterIdentity }));
+  return { steps, planSha256, adapterIdentity };
+}
+
+// Tags may move. Rebuild the plan against the saved image ID here, then
+// verify the actual Docker resolution again when the live run acquires its lock.
+export function previewResume(options, saved) {
+  const image = saved?.runtime;
+  const isImageId = value => typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
+  if (saved?.mode !== 'live' || !isImageId(image) || (isImageId(options.image) && options.image !== image)) {
+    throw new Error('Expected a live checkpoint with a matching Docker image ID.');
+  }
+  const { steps, planSha256 } = evaluationPlan({ ...options, image });
+  const rows = resumeRows(saved, {}, steps, planSha256);
+  const next = steps[rows.length];
+  return {
+    completed: rows.length, remaining: steps.length - rows.length,
+    errors: rows.filter(row => row.status === 'error').length,
+    next: next ? { taskId: next.task.id, trial: next.trial, condition: next.condition } : null,
+    image,
+  };
+}
+
+export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, key, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions, onProgress = () => {}, onCheckpoint = async () => {}, resumeReport, signal, generateFn = generate, checkFn = checkFiles }) {
+  const { steps, planSha256, adapterIdentity } = evaluationPlan({ suite, skill, model, seed, trials, endpoint, adapter, image, maxOutputTokens, timeoutMs, demoSolutions });
   const report = { schemaVersion: 1, id: randomUUID(), createdAt: new Date().toISOString(), mode: demoSolutions ? 'demo' : 'live', skill: { name: skill.name, sha256: skill.sha256 }, suite: { name: suite.name, sha256: suite.sha256, tests: suite.tasks.map(t => ({ id: t.id, sha256: t.testSha256 })) }, model: demoSolutions ? 'Deterministic fixtures (no model)' : model, seed, trials, runtime: demoSolutions ? process.version : image, settings: { maxOutputTokens, timeoutMs, temperature: 0, ordering: 'Alternating pair order; seed controls parity, not model randomness', ...adapterIdentity } };
   // Skill identity is intentionally excluded so a revised skill can be compared.
   // Endpoint and held-out sources remain hashed, never copied into artifacts.
