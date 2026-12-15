@@ -38,6 +38,9 @@ try {
   const project = path.join(directory, 'project');
   run(bin, ['init', project]);
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], project), /Validation passed/);
+  const dry = ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run','--max-attempts'];
+  assert.match(run(bin, [...dry,'2'], project), /Attempts this invocation: 2. Remaining after batch: 16/);
+  assert.match(run(bin, [...dry,'0'], project, [2], 'stderr'), /max-attempts/);
   assert.match(run(bin, ['run','--resume','--dry-run','--model','package-test','--endpoint','https://example.com/v1/chat/completions'], project, [2], 'stderr'), /checkpoint\.json/);
   assert.match(run(bin, ['run','--model','package-test','--adapter','skilldelta-http-v1','--endpoint','http://127.0.0.1:8787/evaluate','--dry-run'], project), /Adapter: skilldelta-http-v1[\s\S]*Validation passed/);
   assert.ok((await stat(path.join(installedRoot, 'examples/mock-adapter.mjs'))).isFile());

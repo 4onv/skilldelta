@@ -129,7 +129,21 @@ The answer must include every editable file and no other files or top-level prop
 
 The seed changes whether a pair starts with the baseline or skill condition; the order alternates across tasks and trials. It is not sent as a model random seed and is not a promise of deterministic output. Model versions, provider behavior, and machine load can affect repeated runs.
 
-### Interrupt and resume
+### Run in batches
+
+Use `--max-attempts N` to stop after 1–10,000 new attempts per invocation. Add it to the command line each time you want a limit. You may change or omit it on resume. A completed error or failure counts as one attempt. An agent can make several internal model calls in one attempt, so the limit cannot enforce a spending budget.
+
+```sh
+skilldelta run --max-attempts 2 --dry-run
+skilldelta run --max-attempts 2
+skilldelta run --resume --max-attempts 4 --dry-run
+skilldelta run --resume --max-attempts 4
+skilldelta run --resume
+```
+
+An incomplete batch saves the checkpoint and inconclusive report and exits with code 2. This is also the error code. Check the message and saved checkpoint before continuing. The final command runs every remaining attempt. Use the original configuration and output directory throughout. Limits can split a baseline/skill pair.
+
+## Interrupt and resume
 
 Live evaluations atomically replace `checkpoint.json` after every completed attempt. The checkpoint retains outcomes, timing, reported usage and hashed input identity. It contains no API key, raw response, generated code, test source or skill text. It is a trusted local progress file, not a signed proof of execution. Review task titles and other metadata before sharing it.
 

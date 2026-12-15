@@ -87,13 +87,15 @@ export function previewResume(options, saved) {
   };
 }
 
-export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, key, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions, onProgress = () => {}, onCheckpoint = async () => {}, resumeReport, signal, generateFn = generate, checkFn = checkFiles }) {
+export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, key, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions, onProgress = () => {}, onCheckpoint = async () => {}, resumeReport, maxAttempts, signal, generateFn = generate, checkFn = checkFiles }) {
   const { steps, planSha256, adapterIdentity } = evaluationPlan({ suite, skill, model, seed, trials, endpoint, adapter, image, maxOutputTokens, timeoutMs, demoSolutions });
   const report = { schemaVersion: 1, id: randomUUID(), createdAt: new Date().toISOString(), mode: demoSolutions ? 'demo' : 'live', skill: { name: skill.name, sha256: skill.sha256 }, suite: { name: suite.name, sha256: suite.sha256, tests: suite.tasks.map(t => ({ id: t.id, sha256: t.testSha256 })) }, model: demoSolutions ? 'Deterministic fixtures (no model)' : model, seed, trials, runtime: demoSolutions ? process.version : image, settings: { maxOutputTokens, timeoutMs, temperature: 0, ordering: 'Alternating pair order; seed controls parity, not model randomness', ...adapterIdentity } };
   // Skill identity is intentionally excluded so a revised skill can be compared.
   // Endpoint and held-out sources remain hashed, never copied into artifacts.
   report.comparison = { version: 1, inputsSha256: sha256(JSON.stringify({ version: 1, suite, model: model ?? null, seed, trials,
     endpoint: endpoint ?? null, image: demoSolutions ? process.version : image ?? null, maxOutputTokens, timeoutMs, demoSolutions: demoSolutions ?? null, ...adapterIdentity })) };
+  if (maxAttempts !== undefined && (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10000))
+    throw new Error('max-attempts must be an integer from 1 to 10000.');
   const results = resumeReport ? resumeRows(resumeReport, report, steps, planSha256) : [];
   const checkpoint = async () => {
     report.results = results;
@@ -102,7 +104,9 @@ export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3
     await onCheckpoint(structuredClone(report));
   };
   await checkpoint();
-  for (let index = results.length; index < steps.length; index++) {
+  // A per-invocation limit must not change the saved evaluation fingerprint.
+  const stopAt = Math.min(steps.length, results.length + (maxAttempts ?? steps.length));
+  for (let index = results.length; index < stopAt; index++) {
     if (signal?.aborted) break;
     const { task, trial, condition } = steps[index];
     onProgress({ taskId: task.id, trial, condition, phase: 'start' });

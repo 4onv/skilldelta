@@ -32,7 +32,7 @@ function cliOptions(values) {
   const names = { 'max-output-tokens': 'maxOutputTokens', 'timeout-ms': 'timeoutMs' };
   return Object.fromEntries(Object.entries(values).filter(([name]) => ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'].includes(name)).map(([name,value]) => [names[name] ?? name, ['trials','seed','max-output-tokens','timeout-ms'].includes(name) ? Number(value) : value]));
 }
-const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
+const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --max-attempts N          Pause after N new attempts (1–10000). Resume to continue.\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
 
 async function save(report, out) {
   await mkdir(out, { recursive: true });
@@ -42,7 +42,7 @@ async function save(report, out) {
   console.log(`\n${report.summary.verdict}\nBaseline ${report.summary.baseline.passed}/${report.summary.baseline.total} → Skill ${report.summary.skill.passed}/${report.summary.skill.total}\nReport: ${path.resolve(out, 'report.html')}`);
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','preset','max-task-regression-pp','task','candidate','log'].map(k => [k, { type: 'string' }]).concat(['help','version','dry-run','fail-on-regression','json','resume','starter','probe-worker'].map(k => [k, { type: 'boolean' }]))) });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','preset','max-attempts','max-task-regression-pp','task','candidate','log'].map(k => [k, { type: 'string' }]).concat(['help','version','dry-run','fail-on-regression','json','resume','starter','probe-worker'].map(k => [k, { type: 'boolean' }]))) });
   if (values.version) { console.log(packageInfo.version); return; }
   if (values.help || !positionals.length) { console.log(onboardingHelp + help + '\nSaved evaluations (read-only, no model calls):\n  skilldelta history [DIRECTORY] [--json]\n  skilldelta compare PREVIOUS.json CURRENT.json [--json] [--fail-on-regression] [--max-task-regression-pp N]\n  skilldelta export-csv RESULTS_OR_CHECKPOINT.json\nComparison requires matching evaluation inputs; only the skill may change.\n'); return; }
   const [command, input] = positionals;
@@ -55,7 +55,7 @@ async function main() {
   }
   if (!['demo','run','report','init','doctor','history','compare','verify','tasks'].includes(command)) throw new Error(`Unknown command: ${command}`);
   if (positionals.length > (command==='compare'?3:['report','init','history'].includes(command)?2:1)) throw new Error('Unexpected positional argument.');
-  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','probe-worker'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume'];
+  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','probe-worker'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume','max-attempts'];
   for (const key of Object.keys(values)) if (!accepted.includes(key)) throw new Error(`--${key} is not valid for ${command}.`);
   if (command === 'tasks') {
     const settings = await verificationSettings(values);
@@ -171,6 +171,8 @@ async function main() {
   const timeoutMs = integer(options.timeoutMs ?? 120000, 'timeout-ms', 1000, 600000);
   const endpoint = demo ? undefined : validateEndpoint(options.endpoint);
   const out = options.out ?? (demo ? '.skilldelta/demo' : '.skilldelta/run');
+  const maxAttempts = values['max-attempts'] === undefined ? undefined :
+    integer(values['max-attempts'], 'max-attempts', 1, 10000);
   const plan = { suite, skill, model: options.model, endpoint, adapter: options.adapter, trials, seed, maxOutputTokens, timeoutMs };
   const preview = values.resume && values['dry-run']
     ? previewResume({ ...plan, image: options.image }, await readCheckpoint(path.join(out, 'checkpoint.json')))
@@ -184,6 +186,11 @@ async function main() {
       console.log(`Completed attempts: ${completed} (${errors} recorded errors)\nRemaining provider requests: ${remaining}`);
       console.log(next ? `Next: ${next.taskId} / ${next.condition} / trial ${next.trial}` : 'Checkpoint complete.');
       console.log(`Saved image: ${image}\nLive resume still needs to verify the resolved Docker image and acquire the output lock.`);
+    }
+    if (maxAttempts !== undefined) {
+      const pending = preview?.remaining ?? suite.tasks.length * trials * 2;
+      const count = Math.min(maxAttempts, pending);
+      console.log(`Attempts this invocation: ${count}. Remaining after batch: ${pending - count}.`);
     }
     console.log('Validation passed. No provider requests or Docker commands executed.');
     return;
@@ -201,11 +208,14 @@ async function main() {
     const image = demo ? undefined : await prepareDocker(options.image ?? 'node:22-alpine', { signal: controller.signal });
     const demoSolutions = demo ? JSON.parse(await readFile(path.join(root, 'examples/demo-solutions.json'), 'utf8')) : undefined;
     startedEvaluation = true;
-    const report = await runEvaluation({ ...plan, key: process.env.SKILLDELTA_API_KEY, image, demoSolutions,
+    const report = await runEvaluation({ ...plan, maxAttempts, key: process.env.SKILLDELTA_API_KEY, image, demoSolutions,
       signal: controller.signal, resumeReport: storage?.checkpoint, onCheckpoint: storage?.write,
       onProgress: row => { if (row.phase === 'start') console.log(`  ${row.taskId} / ${row.condition} / trial ${row.trial} …`); else console.log(`    ${row.status.toUpperCase()} (${row.durationMs} ms)`); } });
     await save(report, out);
-    if (!report.checkpoint.complete) console.log(demo ? 'Demo interrupted. Run demo again to restart its simulated checks.' : 'Interrupted. Completed attempts are saved; use the same settings and --out with run --resume.');
+    if (!report.checkpoint.complete && maxAttempts !== undefined && !interruptedCode) {
+      const remaining = report.checkpoint.expectedResults - report.results.length;
+      console.log(`Attempt limit reached. ${remaining} pending. Continue with run --resume and the same settings and output directory.`);
+    } else if (!report.checkpoint.complete) console.log(demo ? 'Demo interrupted. Run demo again to restart its simulated checks.' : 'Interrupted. Completed attempts are saved; use the same settings and --out with run --resume.');
     if (interruptedCode) process.exitCode = interruptedCode;
     else if (!report.checkpoint.complete || report.summary.errors) process.exitCode = 2;
     else if (values['fail-on-regression'] && report.summary.deltaPercentagePoints < 0) process.exitCode = 1;

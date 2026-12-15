@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 — 2026-12-15
+
+- Pause live evaluations after a chosen number of new attempts with `--max-attempts`. Preview batch sizes offline and resume with a different limit.
+
 ## 0.16.0 — 2026-12-13
 
 - Preview remaining requests, recorded errors and the next attempt offline with `run --resume --dry-run`. Both preview and live resume now reject inconsistent progress counts.

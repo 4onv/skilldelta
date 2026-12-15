@@ -221,3 +221,42 @@ test('CLI resume preview reads a locked snapshot offline without writing or expo
     assert.doesNotMatch(mismatch.output, /Validation passed/);
   } finally { await rm(out, { recursive: true, force: true }); }
 });
+
+test('per-invocation limits preserve identity, ordering and results across unequal batches', async () => {
+  let calls = 0;
+  const generateFn = async request => { calls++; return base.generateFn(request); };
+  const first = await runEvaluation({ ...base, generateFn, maxAttempts: 1 });
+  assert.equal(calls, 1);
+  assert.equal(first.checkpoint.complete, false);
+  assert.match(first.summary.verdict, /incomplete/);
+  const next = await runEvaluation({ ...base, generateFn, maxAttempts: 2, resumeReport: first });
+  assert.equal(calls, 3);
+  assert.equal(next.id, first.id);
+  assert.deepEqual(next.results.slice(0, 1), first.results);
+  const done = await runEvaluation({ ...base, generateFn, resumeReport: next });
+  assert.equal(calls, 4);
+  assert.equal(done.checkpoint.complete, true);
+  assert.deepEqual(done.results.slice(0, 3), next.results);
+  assert.equal(done.checkpoint.planSha256, first.checkpoint.planSha256);
+  await runEvaluation({ ...base, generateFn, maxAttempts: 1, resumeReport: done });
+  assert.equal(calls, 4);
+});
+
+test('recorded errors consume a slot and only new attempts count on resume', async () => {
+  let calls = 0;
+  const first = await runEvaluation({ ...base, maxAttempts: 1, generateFn: async () => {
+    calls++; throw new Error('mock failure');
+  } });
+  assert.equal(calls, 1);
+  assert.equal(first.summary.errors, 1);
+  const done = await runEvaluation({ ...base, maxAttempts: 10000, resumeReport: first });
+  assert.equal(done.checkpoint.complete, true);
+  assert.equal(done.summary.errors, 1);
+});
+
+test('invalid attempt limits fail before checkpoint writes or provider calls', async () => {
+  for (const maxAttempts of [0, -1, 0.5, 10001, NaN, null]) {
+    await assert.rejects(runEvaluation({ ...base, maxAttempts, onCheckpoint: () => assert.fail('write'),
+      generateFn: () => assert.fail('request') }), /max-attempts/);
+  }
+});
