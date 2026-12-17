@@ -39,6 +39,11 @@ try {
   run(bin, ['init', project]);
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], project), /Validation passed/);
   const dry = ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run','--max-attempts'];
+  const plan = JSON.parse(run(bin, [...dry,'2','--json'], project));
+  assert.equal(plan.total,18);
+  assert.equal(plan.attempts.length,2);
+  assert.equal(plan.remainingAfterBatch,16);
+  assert.match(run(bin, ['run','--json'], project, [2], 'stderr'), /requires --dry-run/);
   assert.match(run(bin, [...dry,'2'], project), /Attempts this invocation: 2. Remaining after batch: 16/);
   assert.match(run(bin, [...dry,'0'], project, [2], 'stderr'), /max-attempts/);
   assert.match(run(bin, ['run','--resume','--dry-run','--model','package-test','--endpoint','https://example.com/v1/chat/completions'], project, [2], 'stderr'), /checkpoint\.json/);

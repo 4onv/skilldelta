@@ -87,6 +87,32 @@ export function previewResume(options, saved) {
   };
 }
 
+function validateAttemptLimit(maxAttempts) {
+  if (maxAttempts !== undefined && (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10000))
+    throw new Error('max-attempts must be an integer from 1 to 10000.');
+}
+
+// Keep the projection explicit. The scheduler also carries hidden tests and prompts.
+export function previewBatch(options, saved, maxAttempts) {
+  validateAttemptLimit(maxAttempts);
+  const { suite, skill, trials = 3, seed = 42, adapter = defaultAdapter, maxOutputTokens = 4096 } = options;
+  validateAdapter(adapter);
+  const resume = saved === undefined ? null : previewResume(options, saved);
+  const completed = resume?.completed ?? 0;
+  const steps = schedule(suite, seed, trials);
+  const remaining = steps.length - completed;
+  const count = Math.min(maxAttempts ?? remaining, remaining);
+  const project = step => step ? { taskId: step.task.id, trial: step.trial, condition: step.condition } : null;
+  return {
+    schemaVersion: 1, adapter, skillSha256: skill.sha256, trials, seed, maxOutputTokens,
+    checkpoint: resume ? { savedImage: resume.image, recordedErrors: resume.errors } : null,
+    total: steps.length, completed, remaining, batchSize: count, remainingAfterBatch: remaining - count,
+    attempts: steps.slice(completed, completed + count).map(project),
+    nextAfterBatch: project(steps[completed + count]),
+    dockerImageVerified: false, outputLockChecked: false,
+  };
+}
+
 export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3, endpoint, adapter = defaultAdapter, key, image, maxOutputTokens = 4096, timeoutMs = 120000, demoSolutions, onProgress = () => {}, onCheckpoint = async () => {}, resumeReport, maxAttempts, signal, generateFn = generate, checkFn = checkFiles }) {
   const { steps, planSha256, adapterIdentity } = evaluationPlan({ suite, skill, model, seed, trials, endpoint, adapter, image, maxOutputTokens, timeoutMs, demoSolutions });
   const report = { schemaVersion: 1, id: randomUUID(), createdAt: new Date().toISOString(), mode: demoSolutions ? 'demo' : 'live', skill: { name: skill.name, sha256: skill.sha256 }, suite: { name: suite.name, sha256: suite.sha256, tests: suite.tasks.map(t => ({ id: t.id, sha256: t.testSha256 })) }, model: demoSolutions ? 'Deterministic fixtures (no model)' : model, seed, trials, runtime: demoSolutions ? process.version : image, settings: { maxOutputTokens, timeoutMs, temperature: 0, ordering: 'Alternating pair order; seed controls parity, not model randomness', ...adapterIdentity } };
@@ -94,8 +120,7 @@ export async function runEvaluation({ suite, skill, model, seed = 42, trials = 3
   // Endpoint and held-out sources remain hashed, never copied into artifacts.
   report.comparison = { version: 1, inputsSha256: sha256(JSON.stringify({ version: 1, suite, model: model ?? null, seed, trials,
     endpoint: endpoint ?? null, image: demoSolutions ? process.version : image ?? null, maxOutputTokens, timeoutMs, demoSolutions: demoSolutions ?? null, ...adapterIdentity })) };
-  if (maxAttempts !== undefined && (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10000))
-    throw new Error('max-attempts must be an integer from 1 to 10000.');
+  validateAttemptLimit(maxAttempts);
   const results = resumeReport ? resumeRows(resumeReport, report, steps, planSha256) : [];
   const checkpoint = async () => {
     report.results = results;

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import packageInfo from '../package.json' with { type: 'json' };
 import { loadSuite, loadSkill, integer, validateEndpoint } from '../src/config.mjs';
 import { prepareDocker } from '../src/execute.mjs';
-import { previewResume, runEvaluation, summarize } from '../src/runner.mjs';
+import { previewBatch, previewResume, runEvaluation, summarize } from '../src/runner.mjs';
 import { renderReport, renderBadge } from '../src/report.mjs';
 import { initialize, diagnose, loadProjectConfig, validateRunOptions } from '../src/onboarding.mjs';
 import { atomicJson, openRunDirectory, readCheckpoint } from '../src/checkpoint.mjs';
@@ -32,7 +32,7 @@ function cliOptions(values) {
   const names = { 'max-output-tokens': 'maxOutputTokens', 'timeout-ms': 'timeoutMs' };
   return Object.fromEntries(Object.entries(values).filter(([name]) => ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'].includes(name)).map(([name,value]) => [names[name] ?? name, ['trials','seed','max-output-tokens','timeout-ms'].includes(name) ? Number(value) : value]));
 }
-const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --max-attempts N          Pause after N new attempts (1–10000). Resume to continue.\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
+const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --json                    With run --dry-run, emit the ordered batch plan as JSON\n  --max-attempts N          Pause after N new attempts (1–10000). Resume to continue.\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
 
 async function save(report, out) {
   await mkdir(out, { recursive: true });
@@ -55,8 +55,11 @@ async function main() {
   }
   if (!['demo','run','report','init','doctor','history','compare','verify','tasks'].includes(command)) throw new Error(`Unknown command: ${command}`);
   if (positionals.length > (command==='compare'?3:['report','init','history'].includes(command)?2:1)) throw new Error('Unexpected positional argument.');
-  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','probe-worker'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume','max-attempts'];
+  const accepted = command === 'tasks' ? ['config','suite','json'] : command === 'verify' ? ['config','suite','task','candidate','starter','image','dry-run','log','json'] : command==='compare'?['json','fail-on-regression','max-task-regression-pp']:command==='history'?['json']:command === 'init' ? ['preset'] : command === 'doctor' ? ['config','json','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','probe-worker'] : ['demo','report'].includes(command) ? ['out'] : ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','dry-run','fail-on-regression','resume','max-attempts','json'];
   for (const key of Object.keys(values)) if (!accepted.includes(key)) throw new Error(`--${key} is not valid for ${command}.`);
+  if (command === 'run' && values.json && !values['dry-run']) {
+    throw new Error('run --json requires --dry-run. No evaluation started.');
+  }
   if (command === 'tasks') {
     const settings = await verificationSettings(values);
     const input = values.suite ?? settings.suite;
@@ -174,9 +177,15 @@ async function main() {
   const maxAttempts = values['max-attempts'] === undefined ? undefined :
     integer(values['max-attempts'], 'max-attempts', 1, 10000);
   const plan = { suite, skill, model: options.model, endpoint, adapter: options.adapter, trials, seed, maxOutputTokens, timeoutMs };
-  const preview = values.resume && values['dry-run']
-    ? previewResume({ ...plan, image: options.image }, await readCheckpoint(path.join(out, 'checkpoint.json')))
-    : null;
+  const saved = values.resume && values['dry-run']
+    ? await readCheckpoint(path.join(out, 'checkpoint.json'))
+    : undefined;
+  const offline = { ...plan, image: options.image };
+  if (values.json) {
+    console.log(JSON.stringify(previewBatch(offline, saved, maxAttempts), null, 2));
+    return;
+  }
+  const preview = values.resume && values['dry-run'] ? previewResume(offline, saved) : null;
   if (preview) console.log('Resume preview · full plan');
   console.log(`SkillDelta · ${demo ? 'SIMULATED DEMO' : 'live evaluation'}\n${suite.tasks.length} tasks × ${trials} trials × 2 conditions = ${suite.tasks.length * trials * 2} ${demo ? 'fixture checks' : 'provider requests'}\n`);
   if (values['dry-run']) {

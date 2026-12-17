@@ -129,7 +129,23 @@ The answer must include every editable file and no other files or top-level prop
 
 The seed changes whether a pair starts with the baseline or skill condition; the order alternates across tasks and trials. It is not sent as a model random seed and is not a promise of deterministic output. Model versions, provider behavior, and machine load can affect repeated runs.
 
-### Run in batches
+### Export a batch plan
+
+```sh
+skilldelta run --dry-run --json --max-attempts 2
+skilldelta run --resume --dry-run --json --max-attempts 2
+```
+
+On success stdout contains one JSON object with `schemaVersion` 1. A fresh plan has `checkpoint: null`. Resume validates the saved plan and reports `savedImage` and `recordedErrors` under `checkpoint`. Invalid options and incompatible checkpoints exit 2 with a diagnostic on stderr. Live `run --json` without `--dry-run` is rejected before execution.
+
+- `total`, `completed` and `remaining` describe the full schedule. Recorded failures and errors count as completed.
+- `batchSize` and `attempts` describe this invocation in order, with `taskId`, `trial` and `condition` for each attempt. Without a limit the batch includes all remaining attempts.
+- `remainingAfterBatch` and `nextAfterBatch` describe what would follow a finished batch. The next step is null at the end. A completed checkpoint yields an empty array.
+- `adapter`, `skillSha256`, `trials`, `seed` and `maxOutputTokens` summarize the settings. The plan omits prompts, hidden tests, skill text, endpoint and credentials. Review task IDs before sharing.
+
+An offline preview reports `dockerImageVerified` and `outputLockChecked` as false. A live run must still verify the image and acquire the lock. Another writer may advance the checkpoint after preview.
+
+## Run in batches
 
 Use `--max-attempts N` to stop after 1–10,000 new attempts per invocation. Add it to the command line each time you want a limit. You may change or omit it on resume. A completed error or failure counts as one attempt. An agent can make several internal model calls in one attempt, so the limit cannot enforce a spending budget.
 

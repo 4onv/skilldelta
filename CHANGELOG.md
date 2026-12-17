@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 — 2026-12-17
+
+- Export ordered batch plans with `run --dry-run --json`, including resumed attempts and remaining work.
+
 ## 0.17.0 — 2026-12-15
 
 - Pause live evaluations after a chosen number of new attempts with `--max-attempts`. Preview batch sizes offline and resume with a different limit.

@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadSuite, loadSkill } from '../src/config.mjs';
-import { previewResume, runEvaluation } from '../src/runner.mjs';
+import { previewBatch, previewResume, runEvaluation } from '../src/runner.mjs';
 import { openRunDirectory, readCheckpoint, atomicJson } from '../src/checkpoint.mjs';
 import { renderReport, renderBadge } from '../src/report.mjs';
 import { generate } from '../src/provider.mjs';
@@ -214,6 +214,18 @@ test('CLI resume preview reads a locked snapshot offline without writing or expo
     assert.match(result.output, /Next: .* \/ skill \/ trial 1/);
     assert.doesNotMatch(result.output, /PRIVATE_|model\.example/);
     assert.deepEqual(await readCheckpoint(file), saved);
+    const json = await command(process.execPath, [...args, '--json', '--max-attempts', '2'], { cwd: out, env });
+    assert.equal(json.code, 0, json.output);
+    const plan = JSON.parse(json.output);
+    assert.equal(plan.completed, 1);
+    assert.equal(plan.batchSize, 2);
+    assert.equal(plan.attempts[0].condition, 'skill');
+    assert.equal(plan.remainingAfterBatch, saved.checkpoint.expectedResults - 3);
+    assert.equal(plan.checkpoint.savedImage, saved.runtime);
+    assert.doesNotMatch(json.output, /PRIVATE_|model\.example|testSource|prompt|apiKey/i);
+    const invalid = await command(process.execPath, [...args, '--json', '--seed', '0'], { cwd: out, env });
+    assert.equal(invalid.code, 2);
+    assert.doesNotMatch(invalid.output, /schemaVersion/);
     assert.equal(await readFile(lock, 'utf8'), 'busy');
     assert.deepEqual((await readdir(out)).sort(), ['checkpoint.json', 'run.lock']);
     const mismatch = await command(process.execPath, [...args, '--seed', '0'], { cwd: out, env });
@@ -259,4 +271,35 @@ test('invalid attempt limits fail before checkpoint writes or provider calls', a
     await assert.rejects(runEvaluation({ ...base, maxAttempts, onCheckpoint: () => assert.fail('write'),
       generateFn: () => assert.fail('request') }), /max-attempts/);
   }
+});
+
+test('ordered batch preview agrees with actual execution across a split pair', async () => {
+  const options = { ...base, seed: 9, image: 'sha256:' + 'a'.repeat(64) };
+  const start = previewBatch(options, undefined, 1);
+  assert.equal(start.checkpoint, null);
+  assert.equal(start.total, 4);
+  assert.equal(start.remaining, 4);
+  assert.equal(start.remainingAfterBatch, 3);
+  const saved = await runEvaluation({ ...options, maxAttempts: 1 });
+  const next = previewBatch(options, saved, 2);
+  const done = await runEvaluation({ ...options, resumeReport: saved });
+  assert.deepEqual(start.nextAfterBatch, next.attempts[0]);
+  assert.deepEqual([...start.attempts, ...next.attempts, next.nextAfterBatch],
+    done.results.map(({taskId, trial, condition}) => ({taskId, trial, condition})));
+  assert.doesNotMatch(JSON.stringify(next), /PRIVATE_|HIDDEN_TEST|model\.example/);
+  assert.equal(next.dockerImageVerified, false);
+  assert.equal(next.outputLockChecked, false);
+});
+
+test('completed plans have no next step and retain provider error counts', async () => {
+  const options = { ...base, image: 'sha256:' + 'b'.repeat(64) };
+  const saved = await runEvaluation({ ...options, generateFn: async () => { throw Error('mock'); } });
+  const plan = previewBatch(options, saved, 50);
+  assert.deepEqual(plan.attempts, []);
+  assert.equal(plan.batchSize, 0);
+  assert.equal(plan.remaining, 0);
+  assert.equal(plan.nextAfterBatch, null);
+  assert.equal(plan.checkpoint.recordedErrors, 4);
+  assert.throws(() => previewBatch(options, saved, 0), /max-attempts/);
+  assert.throws(() => previewBatch(options, null, 1), /checkpoint/);
 });
