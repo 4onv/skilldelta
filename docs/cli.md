@@ -145,6 +145,20 @@ On success stdout contains one JSON object with `schemaVersion` 1. A fresh plan 
 
 An offline preview reports `dockerImageVerified` and `outputLockChecked` as false. A live run must still verify the image and acquire the lock. Another writer may advance the checkpoint after preview.
 
+## Require a reviewed batch
+
+```sh
+skilldelta run --dry-run --json --max-attempts 2 > plan.json
+skilldelta run --dry-run --max-attempts 2 --expect-plan plan.json
+skilldelta run --max-attempts 2 --expect-plan plan.json
+```
+
+Only the last command executes the batch and may incur provider charges. For continued runs add `--resume` to every command and generate a new plan for each batch. Save the JSON as UTF-8 outside your results folder.
+
+Version 0.19 adds `batchSha256` to previews. It covers evaluation inputs including the requested image, the attempt limit, and resumed run identity and results. The guard compares the entire parsed preview, including attempt order, after locking the output and before Docker preparation. A mismatch exits 2 without running attempts. Dry runs compare without taking a lock. Recreate older previews with the installed version.
+
+This checks for accidental drift. Someone who can edit the plan can replace it. It does not pin mutable image tags, check provider behavior, enforce cost limits or prevent reuse in a fresh directory. Credentials and output paths are excluded. Existing checkpoint fingerprints stay compatible.
+
 ## Run in batches
 
 Use `--max-attempts N` to stop after 1–10,000 new attempts per invocation. Add it to the command line each time you want a limit. You may change or omit it on resume. A completed error or failure counts as one attempt. An agent can make several internal model calls in one attempt, so the limit cannot enforce a spending budget.

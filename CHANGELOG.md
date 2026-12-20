@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0 — 2026-12-19
+
+- Use `run --expect-plan FILE` to reject a changed evaluation or advanced checkpoint before preparing Docker or sending provider requests. Export a fresh plan with `run --dry-run --json`.
+
 ## 0.18.0 — 2026-12-17
 
 - Export ordered batch plans with `run --dry-run --json`, including resumed attempts and remaining work.

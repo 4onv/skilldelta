@@ -99,12 +99,15 @@ export function previewBatch(options, saved, maxAttempts) {
   validateAdapter(adapter);
   const resume = saved === undefined ? null : previewResume(options, saved);
   const completed = resume?.completed ?? 0;
-  const steps = schedule(suite, seed, trials);
+  const { steps, planSha256 } = evaluationPlan({ ...options, image: options.image ?? 'node:22-alpine' });
+  // Bind the offline request and checkpoint without exposing their private contents.
+  const batchSha256 = sha256(JSON.stringify({ planSha256, maxAttempts: maxAttempts ?? null,
+    checkpoint: resume ? [saved.id, saved.createdAt, saved.results] : null }));
   const remaining = steps.length - completed;
   const count = Math.min(maxAttempts ?? remaining, remaining);
   const project = step => step ? { taskId: step.task.id, trial: step.trial, condition: step.condition } : null;
   return {
-    schemaVersion: 1, adapter, skillSha256: skill.sha256, trials, seed, maxOutputTokens,
+    schemaVersion: 1, batchSha256, adapter, skillSha256: skill.sha256, trials, seed, maxOutputTokens,
     checkpoint: resume ? { savedImage: resume.image, recordedErrors: resume.errors } : null,
     total: steps.length, completed, remaining, batchSize: count, remainingAfterBatch: remaining - count,
     attempts: steps.slice(completed, completed + count).map(project),

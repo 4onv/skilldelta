@@ -291,6 +291,47 @@ test('ordered batch preview agrees with actual execution across a split pair', a
   assert.equal(next.outputLockChecked, false);
 });
 
+test('batch fingerprint covers hidden inputs, limits and checkpoint identity', async () => {
+  const opts = { ...base, image: 'sha256:' + 'a'.repeat(64) };
+  const hash = o => previewBatch(o, undefined, 1).batchSha256;
+  assert.match(hash(opts), /^[a-f0-9]{64}$/);
+  for (const change of [{ model:'other' }, { timeoutMs:3000 }, { endpoint:'https://example.com' },
+    { image:'other' }, { suite:{...suite,tasks:[{...suite.tasks[0],testSource:'new test'}]} }]) {
+    assert.notEqual(hash(opts), hash({...opts,...change}));
+  }
+  assert.equal(hash(opts),hash({...opts,key:'different'}));
+  const saved = await runEvaluation({...opts,maxAttempts:1});
+  const next = previewBatch(opts,saved,1);
+  assert.notEqual(next.batchSha256,previewBatch(opts,{...saved,id:'other'},1).batchSha256);
+  assert.notEqual(previewBatch(opts,saved,10).batchSha256,previewBatch(opts,saved,20).batchSha256);
+});
+
+test('expected plan rejects changed execution before Docker and releases the lock', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(),'skilldelta-expect-'));
+  try {
+    const root = fileURLToPath(new URL('../',import.meta.url));
+    const args = [path.join(root,'bin/skilldelta.mjs'),'run','--suite',path.join(root,'examples/suite.json'),
+      '--skill',path.join(root,'examples/edge-cases/SKILL.md'),'--model','mock','--endpoint',base.endpoint,'--out','results'];
+    const invoke = extra => command(process.execPath,[...args,...extra],{cwd,env:{...process.env,PATH:'',SKILLDELTA_API_KEY:''}});
+    const preview = await invoke(['--dry-run','--json','--max-attempts','1']);
+    assert.equal(preview.code,0,preview.output);
+    const file = path.join(cwd,'plan.json');
+    await writeFile(file,preview.output);
+    const expected = ['--expect-plan',file];
+    const valid = await invoke([...expected,'--max-attempts','1','--dry-run','--json']);
+    assert.equal(valid.code,0,valid.output);
+    const stale = await invoke(expected);
+    assert.equal(stale.code,2); assert.match(stale.output,/Batch differs/);
+    assert.deepEqual(await readdir(path.join(cwd,'results')),[]);
+    const altered = JSON.parse(preview.output);
+    altered.attempts[0].taskId='tampered';
+    await writeFile(file,JSON.stringify(altered));
+    assert.match((await invoke([...expected,'--max-attempts','1'])).output,/Batch differs/);
+    await writeFile(file,'invalid');
+    assert.match((await invoke(expected)).output,/Cannot read --expect-plan/);
+  } finally { await rm(cwd,{recursive:true,force:true}); }
+});
+
 test('completed plans have no next step and retain provider error counts', async () => {
   const options = { ...base, image: 'sha256:' + 'b'.repeat(64) };
   const saved = await runEvaluation({ ...options, generateFn: async () => { throw Error('mock'); } });
