@@ -10,6 +10,10 @@ import { checkCodexWorker } from './codex-health.mjs';
 
 const examples = fileURLToPath(new URL('../examples/', import.meta.url));
 const presets = {
+  'meter-data': {
+    suite: 'meter-data/suite.json', skill: 'meter-data/SKILL.md',
+    tasks: ['meter-data/tasks/power-sum.checks.mjs', 'meter-data/tasks/meter-windows.checks.mjs'],
+  },
   'edge-cases': {
     suite: 'suite.json', skill: 'edge-cases/SKILL.md',
     tasks: ['tasks/slugify.checks.mjs', 'tasks/chunk.checks.mjs', 'tasks/uniqueBy.checks.mjs'],

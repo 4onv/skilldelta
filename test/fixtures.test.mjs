@@ -128,3 +128,22 @@ for (const task of uiSuite.tasks) {
     }
   });
 }
+
+const meterDirectory = new URL('meter-data/', examplesUrl);
+const meterSuite = JSON.parse(await readFile(new URL('suite.json', meterDirectory), 'utf8'));
+for (const task of meterSuite.tasks) {
+  test('meter verifier detects a starter and a targeted regression for ' + task.id, async () => {
+    const reference = await readFile(new URL('../fixtures/' + task.id + '.mjs', import.meta.url), 'utf8');
+    const mutant = task.id === 'power-sum'
+      ? reference.replace('String(total)', 'String(Number(total))')
+      : reference.replace('previous[1] !== null', 'previous[1]');
+    assert.notEqual(mutant, reference);
+    const result = await evaluate(task, { 'solution.mjs': reference }, meterDirectory);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    for (const files of [task.starter, { 'solution.mjs': mutant }]) {
+      const fail = await evaluate(task, files, meterDirectory);
+      assert.equal(fail.status, 1, fail.stdout + fail.stderr);
+      assert.match(fail.stdout, /^not ok [0-9]+/m);
+    }
+  });
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Meter data and coverage",
+  "tasks": [
+    {
+      "id": "power-sum",
+      "title": "Reconcile signed utility readings",
+      "prompt": "Implement the named export sumPower(values) in solution.mjs. values is an array of strings. Return the exact sum in microwatts as a signed base-10 integer string, canonical zero for any zero total. Each entry has an optional leading minus sign, one or more ASCII digits, an optional decimal point followed by 1 to 6 ASCII digits, exactly one ASCII space and W, kW or MW. Leading zeroes are valid. Precision and length must not be limited by Number. Reject all other syntax, including surrounding whitespace. Return null for any invalid input, including a sparse array or nonstring entry. An empty array sums to zero. Do not mutate inputs.",
+      "starter": {
+        "solution.mjs": "export function sumPower(values) {\n  throw new Error('Not implemented');\n}\n"
+      },
+      "editableFiles": [
+        "solution.mjs"
+      ],
+      "testFile": "tasks/power-sum.checks.mjs",
+      "timeoutMs": 10000
+    },
+    {
+      "id": "meter-windows",
+      "title": "Integrate metered energy with missing readings",
+      "prompt": "Implement the named export integrate(samples, maxGap) in solution.mjs. Each sample is an array [timestampSeconds, watts] with a nonnegative safe integer timestamp and either a signed safe integer power or null. Timestamps must strictly increase in input order. maxGap is a positive safe integer duration in seconds. Use the left reading as constant on each interval until the next timestamp. Include an interval only when its duration is at most maxGap and the left power is present. The final timestamp ends coverage regardless of its power. Return {joules, covered, skipped} with the exact accumulated signed energy as a canonical base-10 integer string and covered and skipped as numbers of seconds. Empty and single-sample arrays give zero totals. Return null for any invalid input, including non-arrays, sparse arrays or invalid samples even at the final timestamp. Do not mutate inputs.",
+      "starter": {
+        "solution.mjs": "export function integrate(samples, maxGap) {\n  throw new Error('Not implemented');\n}\n"
+      },
+      "editableFiles": [
+        "solution.mjs"
+      ],
+      "testFile": "tasks/meter-windows.checks.mjs",
+      "timeoutMs": 10000
+    }
+  ]
+}

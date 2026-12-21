@@ -15,7 +15,7 @@ import { defaultAdapter } from '../src/provider.mjs';
 import { verifyCandidate } from '../src/verify.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const onboardingHelp = `Project setup:\n  skilldelta init [DIRECTORY] [--preset edge-cases|http-boundaries|ui-boundaries]\n  skilldelta doctor [--probe-worker] [--json]    Check local readiness without model calls\n  skilldelta run [--config FILE]    Load skilldelta.config.json automatically; CLI flags override it\n\nPaths in configuration are relative to the configuration file. Keys stay in SKILLDELTA_API_KEY.\n\n`;
+const onboardingHelp = `Project setup:\n  skilldelta init [DIRECTORY] [--preset edge-cases|http-boundaries|ui-boundaries|meter-data]\n  skilldelta doctor [--probe-worker] [--json]    Check local readiness without model calls\n  skilldelta run [--config FILE]    Load skilldelta.config.json automatically; CLI flags override it\n\nPaths in configuration are relative to the configuration file. Keys stay in SKILLDELTA_API_KEY.\n\n`;
 
 async function selectedConfig(values) {
   if (values.config !== undefined) return path.resolve(values.config);

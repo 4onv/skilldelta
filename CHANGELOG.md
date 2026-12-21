@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 — 2026-12-21
+
+- Add the meter-data preset with exact unit conversion and interval coverage tasks. Each verifier rejects an unimplemented starter and a plausible faulty solution.
+
 ## 0.19.0 — 2026-12-19
 
 - Use `run --expect-plan FILE` to reject a changed evaluation or advanced checkpoint before preparing Docker or sending provider requests. Export a fresh plan with `run --dry-run --json`.
