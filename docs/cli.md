@@ -1,5 +1,17 @@
 # CLI reference
 
+## Preview a request pair
+
+    skilldelta init meters --preset meter-data
+    cd meters
+    skilldelta preview --task power-sum
+    skilldelta preview --task meter-windows --adapter skilldelta-http-v1 --model example --json
+
+Preview prints pretty JSON by default. Use --json for a compact single line. The baseline and skill fields use the same request builder as run. Both include task instructions and starter files. Only the skill condition includes the skill text. Keep stdout private, especially in CI. The command omits headers, endpoint and verifier sources, writes no reports and contacts no model or worker. Text inside your own files is printed verbatim as JSON and may contain secrets.
+
+Use --config FILE or the current project's configuration. Override --suite, --skill, --adapter, --model or --max-output-tokens just as for run. Without a model, modelPlaceholder is true and the example model is preview-only. A worker may transform its HTTP request further. This preview does not validate provider acceptance or estimate cost.
+
+
 Use Node.js 22 or newer. These examples use the installed `skilldelta` executable; from a source checkout, replace `skilldelta` with `node bin/skilldelta.mjs`. The CLI uses only Node's built-in modules. See [installation and packaging](packaging.md).
 
 ## `init`

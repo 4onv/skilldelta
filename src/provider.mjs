@@ -29,7 +29,7 @@ function validateFiles(files, allowed) {
   return files;
 }
 
-function adapterPayload(adapter, { task, skillText, model, maxOutputTokens }) {
+export function adapterPayload(adapter, { task, skillText, model, maxOutputTokens }) {
   if (adapter === defaultAdapter) {
     return { model, messages: makeMessages(task, skillText), temperature: 0, max_tokens: maxOutputTokens };
   }

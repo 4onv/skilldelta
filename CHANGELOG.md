@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 — 2026-12-23
+
+- Inspect both request bodies offline with preview for Chat Completions and HTTP v1. Exercise both meter tasks against a simulated Codex process through the real worker.
+
 ## 0.20.0 — 2026-12-21
 
 - Add the meter-data preset with exact unit conversion and interval coverage tasks. Each verifier rejects an unimplemented starter and a plausible faulty solution.

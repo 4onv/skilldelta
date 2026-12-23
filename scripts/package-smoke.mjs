@@ -56,6 +56,10 @@ try {
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], http), /18 provider requests[\s\S]*Validation passed/);
   const meters = path.join(directory, 'meters');
   run(bin, ['init', meters, '--preset', 'meter-data']);
+  const pair = JSON.parse(run(bin, ['preview','--task','power-sum','--adapter','skilldelta-http-v1','--json'], meters));
+  assert.equal(pair.baseline.skill, null);
+  assert.ok(pair.skill.skill.text);
+  assert.equal(pair.skill.task.id, 'power-sum');
   const meterTasks = JSON.parse(run(bin, ['tasks','--json'], meters));
   assert.deepEqual(meterTasks.tasks.map(task => task.id), ['power-sum','meter-windows']);
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], meters), /12 provider requests/);

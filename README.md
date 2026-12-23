@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.20.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.20.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.21.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.21.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.20.0.tgz
+npm install -g ./4onv-skilldelta-0.21.0.tgz
 skilldelta demo
 ```
 
@@ -52,6 +52,8 @@ cd my-evaluation
 This creates `skilldelta.config.json` and a `skilldelta/` directory containing a starter skill and three executable tasks. Existing files are not overwritten. Set `model` and `endpoint` in the config; both start as `null` so you choose the provider explicitly. If your provider needs authentication, set `SKILLDELTA_API_KEY` in your shell. Keep credentials out of config files and command-line arguments.
 
 Writing a benchmark? Run `skilldelta tasks` to find the task ID and expected filenames, then use `skilldelta verify --task TASK --starter` to check that the verifier rejects the starter. Pass `--candidate solution` to check a local implementation with the same Docker verifier used for evaluations. [Verifier workflow](docs/cli.md#verify-a-local-candidate)
+
+Inspect what the provider would receive before spending tokens. From an initialized project, use `skilldelta tasks` then [`skilldelta preview --task ID`](docs/cli.md#preview-a-request-pair). Keep the output private. It contains starter code and skill text.
 
 Try `skilldelta init meters --preset meter-data` to test [exact power conversion and gap-aware energy integration](examples/meter-data/README.md).
 

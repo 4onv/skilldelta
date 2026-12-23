@@ -11,7 +11,7 @@ import { renderReport, renderBadge } from '../src/report.mjs';
 import { initialize, diagnose, loadProjectConfig, validateRunOptions } from '../src/onboarding.mjs';
 import { atomicJson, openRunDirectory, readCheckpoint } from '../src/checkpoint.mjs';
 import { compareEvaluations, exportAttemptsCsv, listHistory, parseRegressionTolerance } from '../src/history.mjs';
-import { defaultAdapter } from '../src/provider.mjs';
+import { defaultAdapter, adapterPayload } from '../src/provider.mjs';
 import { verifyCandidate } from '../src/verify.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -32,7 +32,7 @@ function cliOptions(values) {
   const names = { 'max-output-tokens': 'maxOutputTokens', 'timeout-ms': 'timeoutMs' };
   return Object.fromEntries(Object.entries(values).filter(([name]) => ['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image'].includes(name)).map(([name,value]) => [names[name] ?? name, ['trials','seed','max-output-tokens','timeout-ms'].includes(name) ? Number(value) : value]));
 }
-const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --json                    With run --dry-run, emit the ordered batch plan as JSON\n  --expect-plan FILE        Require an exact match with a saved dry-run JSON plan\n  --max-attempts N          Pause after N new attempts (1–10000). Resume to continue.\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
+const help = `SkillDelta — Does your agent skill actually help?\n\nUsage:\n  skilldelta demo [--out .skilldelta/demo]\n  skilldelta run --suite suite.json --skill SKILL.md --model MODEL --endpoint URL\n  skilldelta report results.json [--out DIRECTORY]\n  skilldelta preview --task ID [--config FILE] [--json]   Prints private request content offline\n  skilldelta tasks [--config FILE] [--suite FILE] [--json]\n  skilldelta verify [--config FILE] [--suite FILE] --task ID (--candidate DIRECTORY | --starter) [--image IMAGE] [--dry-run] [--log FILE] [--json]\n\nRun options:\n  --adapter NAME            chat-completions (default) or skilldelta-http-v1\n  --trials 3                 Repetitions per task and condition (1–100)\n  --seed 42                  Controls alternating condition order, not model randomness\n  --max-output-tokens 4096    Maximum output tokens per request\n  --timeout-ms 120000        Provider timeout per request\n  --image node:22-alpine     Docker image with Node.js; resolved to image ID\n  --out .skilldelta/run      Results JSON, report HTML, and SVG badge\n  --json                    With run --dry-run, emit the ordered batch plan as JSON\n  --expect-plan FILE        Require an exact match with a saved dry-run JSON plan\n  --max-attempts N          Pause after N new attempts (1–10000). Resume to continue.\n  --resume                  Continue the checkpoint in the selected output directory\n  --dry-run                 Validate offline. Add --resume to count remaining requests\n  --fail-on-regression      Exit 1 if skill task pass rate decreases\n\nReal runs use SKILLDELTA_API_KEY from the environment and require Docker.\nDemo uses bundled simulated code with real tests. It is not model evidence.\nNo API keys, generated code, or raw model responses are included in reports.\n`;
 
 async function save(report, out) {
   await mkdir(out, { recursive: true });
@@ -46,6 +46,25 @@ async function main() {
   if (values.version) { console.log(packageInfo.version); return; }
   if (values.help || !positionals.length) { console.log(onboardingHelp + help + '\nSaved evaluations (read-only, no model calls):\n  skilldelta history [DIRECTORY] [--json]\n  skilldelta compare PREVIOUS.json CURRENT.json [--json] [--fail-on-regression] [--max-task-regression-pp N]\n  skilldelta export-csv RESULTS_OR_CHECKPOINT.json\nComparison requires matching evaluation inputs; only the skill may change.\n'); return; }
   const [command, input] = positionals;
+  if (command === 'preview') {
+    const allowed = ['task','config','suite','skill','model','adapter','max-output-tokens','json'];
+    if (!values.task || positionals.length !== 1 || Object.keys(values).some(k => !allowed.includes(k))) {
+      throw new Error('Usage: skilldelta preview --task ID [--config FILE] [--suite FILE] [--skill FILE] [--adapter NAME] [--model MODEL] [--max-output-tokens N] [--json]');
+    }
+    const file = await selectedConfig(values);
+    const options = { ...(file ? await loadProjectConfig(file) : {}), ...cliOptions(values) };
+    validateRunOptions(options);
+    if (!options.suite || !options.skill) throw new Error('Preview requires a suite and skill. Run init or supply both paths.');
+    const task = (await loadSuite(options.suite)).tasks.find(item => item.id === values.task);
+    if (!task) throw new Error('Unknown task. Run skilldelta tasks to list available IDs.');
+    const skill = await loadSkill(options.skill);
+    const adapter = options.adapter ?? defaultAdapter;
+    const body = skillText => adapterPayload(adapter, { task, skillText,
+      model: options.model ?? 'preview-only', maxOutputTokens: options.maxOutputTokens ?? 4096 });
+    console.log(JSON.stringify({ schemaVersion: 1, taskId: task.id, adapter,
+      modelPlaceholder: options.model == null, baseline: body(''), skill: body(skill.text) }, null, values.json ? 0 : 2));
+    return;
+  }
   if (command === 'export-csv') {
     if (positionals.length !== 2 || Object.keys(values).length) {
       throw new Error('Usage: skilldelta export-csv RESULTS_OR_CHECKPOINT.json');
