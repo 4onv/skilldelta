@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.21.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.21.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.22.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.22.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.21.0.tgz
+npm install -g ./4onv-skilldelta-0.22.0.tgz
 skilldelta demo
 ```
 
@@ -52,6 +52,8 @@ cd my-evaluation
 This creates `skilldelta.config.json` and a `skilldelta/` directory containing a starter skill and three executable tasks. Existing files are not overwritten. Set `model` and `endpoint` in the config; both start as `null` so you choose the provider explicitly. If your provider needs authentication, set `SKILLDELTA_API_KEY` in your shell. Keep credentials out of config files and command-line arguments.
 
 Writing a benchmark? Run `skilldelta tasks` to find the task ID and expected filenames, then use `skilldelta verify --task TASK --starter` to check that the verifier rejects the starter. Pass `--candidate solution` to check a local implementation with the same Docker verifier used for evaluations. [Verifier workflow](docs/cli.md#verify-a-local-candidate)
+
+Check every request for changes offline. Save `skilldelta fingerprint > requests.json`, then run [`skilldelta fingerprint requests.json`](docs/cli.md#check-for-request-drift) after editing. It reports which tasks and conditions changed without printing prompts.
 
 Inspect what the provider would receive before spending tokens. From an initialized project, use `skilldelta tasks` then [`skilldelta preview --task ID`](docs/cli.md#preview-a-request-pair). Keep the output private. It contains starter code and skill text.
 

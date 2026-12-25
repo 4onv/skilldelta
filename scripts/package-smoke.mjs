@@ -60,6 +60,10 @@ try {
   assert.equal(pair.baseline.skill, null);
   assert.ok(pair.skill.skill.text);
   assert.equal(pair.skill.task.id, 'power-sum');
+  const snapshot = run(bin, ['fingerprint','--json'], meters);
+  assert.equal(JSON.parse(snapshot).tasks.length, 2);
+  await writeFile(path.join(meters, 'requests.json'), snapshot);
+  assert.equal(JSON.parse(run(bin, ['fingerprint','requests.json'], meters)).match, true);
   const meterTasks = JSON.parse(run(bin, ['tasks','--json'], meters));
   assert.deepEqual(meterTasks.tasks.map(task => task.id), ['power-sum','meter-windows']);
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], meters), /12 provider requests/);

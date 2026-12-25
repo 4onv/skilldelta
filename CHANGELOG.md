@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0 — 2026-12-25
+
+- Save and compare per-task request hashes offline. Separate baseline and skill changes, including task additions and removals.
+
 ## 0.21.0 — 2026-12-23
 
 - Inspect both request bodies offline with preview for Chat Completions and HTTP v1. Exercise both meter tasks against a simulated Codex process through the real worker.

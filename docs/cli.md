@@ -1,5 +1,18 @@
 # CLI reference
 
+## Check for request drift
+
+From an initialized project, save a snapshot in UTF-8 and compare it after an edit.
+
+    skilldelta fingerprint > requests.json
+    skilldelta fingerprint requests.json
+
+Both invocations print JSON. Add --json for compact output. A comparison exits 0 on a match, 1 for drift, or 2 for invalid input. Inspect added and removed IDs, changed task conditions and metadata changes. After changing only the skill, expect changes to the skill condition for each task. If a baseline changes, inspect it locally with preview. Review a new snapshot before replacing the old file.
+
+The manifest stores task IDs, adapter, model placeholder status and SHA-256 digests of the exact serialized preview bodies. Treat it as project data. IDs are visible and hashes can reveal guesses about predictable content. The command makes no model calls. Use the same options as preview except --task. The entire suite is compared by ID. Body order within a request matters, including starter file key order.
+
+This checks provider input only. Changes to grading tests, endpoint, credentials, trial schedule and worker-side transformations are outside its scope. Use run --dry-run --json and --expect-plan to guard a specific batch.
+
 ## Preview a request pair
 
     skilldelta init meters --preset meter-data
