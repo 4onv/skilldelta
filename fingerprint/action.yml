@@ -1,0 +1,23 @@
+name: SkillDelta request drift
+description: Compare a saved fingerprint with the checked-out project offline. Emit counts only.
+inputs:
+  snapshot:
+    description: Path to a reviewed request fingerprint JSON file.
+    required: true
+  config:
+    description: Path to a SkillDelta configuration file.
+    default: skilldelta.config.json
+outputs:
+  status:
+    description: match, drift, or invalid.
+  added:
+    description: Number of tasks added.
+  removed:
+    description: Number of tasks removed.
+  changed:
+    description: Number of shared tasks with at least one changed request.
+  metadata:
+    description: Number of changed manifest settings.
+runs:
+  using: node24
+  main: check.mjs

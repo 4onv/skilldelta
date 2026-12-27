@@ -32,3 +32,27 @@ The action uses the GitHub Actions Node 24 runtime. Use a release commit SHA to 
 ## Try it with synthetic data
 
 The repository CI creates two demo runs and exercises successful, regressed, and incomplete comparisons, including a task regression hidden by an unchanged overall effect, on Ubuntu and Windows. The demo uses generated results to demonstrate the workflow without provider calls. [Action CI workflow](../.github/workflows/ci.yml)
+
+## Request drift
+
+From an initialized project, run `skilldelta fingerprint > requests.json` with the same config as CI. Review and commit the snapshot. Add this job under `jobs` in a workflow with read-only contents permission.
+
+```yaml
+  requests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: 4onv/skilldelta/fingerprint@v0.23.0
+        id: requests
+        with:
+          config: skilldelta.config.json
+          snapshot: requests.json
+```
+
+Paths start at the checkout root. The suite and skill resolve relative to the config. No Docker, provider key or model calls are needed. This action reads the inputs without running suite tests. Use a clean runner without secrets and review changes to both the configuration and the snapshot. An editable snapshot cannot establish approval.
+
+Only `status=match` passes. A mismatch fails with `status=drift`. Both states emit counts for `added`, `removed`, `changed` (shared tasks with either request changed) and `metadata` (changed manifest fields). Invalid inputs fail with only `status=invalid`. Logs omit task names, hashes, paths and request contents. Inspect differences locally with `skilldelta fingerprint requests.json`. Refresh the snapshot deliberately after reviewing intended changes. Normalize line endings across runners to avoid whitespace drift.
+
+This checks provider requests only. Changes to test code alone do not change these hashes. Keep the evaluation regression job for changes in outcomes.

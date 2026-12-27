@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0 — 2026-12-27
+
+- Run offline request drift checks in GitHub Actions with counts only, including on malformed inputs.
+
 ## 0.22.0 — 2026-12-25
 
 - Save and compare per-task request hashes offline. Separate baseline and skill changes, including task additions and removals.

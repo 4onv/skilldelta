@@ -55,6 +55,27 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Snapshot synthetic requests
+        shell: bash
+        run: |
+          node bin/skilldelta.mjs init request-case --preset meter-data
+          node bin/skilldelta.mjs fingerprint --config request-case/skilldelta.config.json > snapshot.json
+      - uses: ./fingerprint
+        id: stable_requests
+        with:
+          config: request-case/skilldelta.config.json
+          snapshot: snapshot.json
+      - name: Change synthetic model
+        run: node -e "const fs=require('node:fs'), f='request-case/skilldelta.config.json'; fs.writeFileSync(f,JSON.stringify({...JSON.parse(fs.readFileSync(f)),model:'changed'}))"
+      - uses: ./fingerprint
+        id: changed_requests
+        continue-on-error: true
+        with:
+          config: request-case/skilldelta.config.json
+          snapshot: snapshot.json
+      - name: Check drift status and counts
+        if: steps.stable_requests.outputs.status != 'match' || steps.changed_requests.outcome != 'failure' || steps.changed_requests.outputs.status != 'drift' || steps.changed_requests.outputs.changed != '2'
+        run: exit 1
       - name: Create synthetic saved evaluations
         shell: bash
         run: |
