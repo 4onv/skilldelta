@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.23.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.23.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.24.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.24.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.23.0.tgz
+npm install -g ./4onv-skilldelta-0.24.0.tgz
 skilldelta demo
 ```
 
@@ -58,6 +58,8 @@ Use the [request drift action](docs/action.md#request-drift) to catch provider i
 Check every request for changes offline. Save `skilldelta fingerprint > requests.json`, then run [`skilldelta fingerprint requests.json`](docs/cli.md#check-for-request-drift) after editing. It reports which tasks and conditions changed without printing prompts.
 
 Inspect what the provider would receive before spending tokens. From an initialized project, use `skilldelta tasks` then [`skilldelta preview --task ID`](docs/cli.md#preview-a-request-pair). Keep the output private. It contains starter code and skill text.
+
+Run `skilldelta init wash --preset extraction` for [two separation benchmarks](examples/extraction/README.md) covering loaded washes and countercurrent stage counts.
 
 Try `skilldelta init meters --preset meter-data` to test [exact power conversion and gap-aware energy integration](examples/meter-data/README.md).
 

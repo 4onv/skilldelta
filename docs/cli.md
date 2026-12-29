@@ -36,6 +36,8 @@ cd my-evaluation
 
 Creates `skilldelta.config.json` and a `skilldelta/` directory containing the starter suite, skill, and executable task checks. Omit the directory to use the current directory. Initialization refuses to overwrite an existing config or `skilldelta/` directory, and refuses symbolic-link directory components.
 
+For ideal separation balances, run `skilldelta init wash --preset extraction`. See the [model assumptions](../examples/extraction/README.md).
+
 For measurements with mixed units or gaps, try the [meter-data benchmark](../examples/meter-data/README.md) with `skilldelta init meters --preset meter-data`.
 
 Choose the default `edge-cases` preset, `ui-boundaries` for stale search and grid paste tasks, or `http-boundaries` for retry, range, and streaming tasks. [UI benchmark](../examples/ui-boundaries/README.md) · [HTTP benchmark](../examples/http-boundaries/README.md)

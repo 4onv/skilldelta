@@ -54,6 +54,11 @@ try {
   const httpConfig = JSON.parse(await readFile(path.join(http, 'skilldelta.config.json'), 'utf8'));
   assert.equal(httpConfig.suite, 'skilldelta/http-boundaries/suite.json');
   assert.match(run(bin, ['run','--model','package-test','--endpoint','https://example.com/v1/chat/completions','--dry-run'], http), /18 provider requests[\s\S]*Validation passed/);
+  const extraction = path.join(directory, 'wash');
+  run(bin, ['init',extraction,'--preset','extraction']);
+  const ids = JSON.parse(run(bin,['tasks','--json'],extraction)).tasks.map(t=>t.id);
+  assert.deepEqual(ids,['wash-train','stage-count']);
+  assert.equal(JSON.parse(run(bin,['fingerprint'],extraction)).tasks.length,2);
   const meters = path.join(directory, 'meters');
   run(bin, ['init', meters, '--preset', 'meter-data']);
   const pair = JSON.parse(run(bin, ['preview','--task','power-sum','--adapter','skilldelta-http-v1','--json'], meters));

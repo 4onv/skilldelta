@@ -1,0 +1,31 @@
+{
+  "name": "Ideal extraction balances",
+  "tasks": [
+    {
+      "id": "wash-train",
+      "title": "Account for loaded solvent in sequential washes",
+      "prompt": "Implement the named export washTrain(feed, carrier, K, washes) in solution.mjs. feed is the initial solute flow in kg/h (0 to 100), carrier is the solute-free carrier in kg/h (1 to 10000), K is a distribution ratio (0.01 to 100). washes is a dense array of 0 to 50 dense pairs [S, L] of fresh solvent carrier kg/h (1 to 10000) and its entering solute kg/h (0 to 100). All scalar inputs must be finite numbers in inclusive ranges. At each contact, the entering raffinate solute and L split by mass conservation and equilibrium: outgoing extract solute per S equals K times outgoing raffinate solute per carrier. Only the raffinate advances. Return {remaining, extracts} with the final raffinate solute flow and an array of individual extract solute flows in order, all kg/h. Use full precision, absolute tolerance 1e-8. Empty washes keep the feed. Return null on invalid input. Do not mutate arguments.",
+      "starter": {
+        "solution.mjs": "export function washTrain(feed, carrier, K, washes) {\n  throw new Error('Not implemented');\n}\n"
+      },
+      "editableFiles": [
+        "solution.mjs"
+      ],
+      "testFile": "tasks/wash-train.checks.mjs",
+      "timeoutMs": 10000
+    },
+    {
+      "id": "stage-count",
+      "title": "Find the first countercurrent stage count meeting a limit",
+      "prompt": "Implement the named export stageCount(E, target, cap) in solution.mjs. E is a finite extraction factor from 0.01 to 100, target is a finite maximum fraction of solute left from 1e-8 to 1, and cap is an integer from 1 to 500, all inclusive numbers. For clean solvent and n countercurrent ideal stages the remaining fraction is 1/(1+E+...+E^n). Return the smallest integer n from 0 to cap with remaining fraction at most target plus 1e-12 absolute tolerance, or -1 if none. Support exactly E=1, near-unity values and cases where adding stages cannot reach the target. Return null for any invalid argument.",
+      "starter": {
+        "solution.mjs": "export function stageCount(E, target, cap) {\n  throw new Error('Not implemented');\n}\n"
+      },
+      "editableFiles": [
+        "solution.mjs"
+      ],
+      "testFile": "tasks/stage-count.checks.mjs",
+      "timeoutMs": 10000
+    }
+  ]
+}

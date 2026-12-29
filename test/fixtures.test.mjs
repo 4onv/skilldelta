@@ -147,3 +147,21 @@ for (const task of meterSuite.tasks) {
     }
   });
 }
+
+const extractionDirectory = new URL('extraction/', examplesUrl);
+const extraction = JSON.parse(await readFile(new URL('suite.json',extractionDirectory),'utf8'));
+for (const task of extraction.tasks) {
+  test('extraction verifier accepts the reference and rejects a specific error for '+task.id,async()=>{
+    const source=await readFile(new URL('../fixtures/'+task.id+'.mjs',import.meta.url),'utf8');
+    const wrong=task.id==='wash-train' ? source.replace('remaining+pair[1]','remaining') :
+      source.replace('n<=cap','n<cap');
+    assert.notEqual(wrong,source);
+    const pass=await evaluate(task,{'solution.mjs':source},extractionDirectory);
+    assert.equal(pass.status,0,pass.stdout+pass.stderr);
+    for(const files of [task.starter,{'solution.mjs':wrong}]){
+      const fail=await evaluate(task,files,extractionDirectory);
+      assert.equal(fail.status,1,fail.stdout+fail.stderr);
+      assert.match(fail.stdout,/^not ok [0-9]+/m);
+    }
+  });
+}

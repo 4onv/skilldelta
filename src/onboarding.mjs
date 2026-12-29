@@ -10,6 +10,10 @@ import { checkCodexWorker } from './codex-health.mjs';
 
 const examples = fileURLToPath(new URL('../examples/', import.meta.url));
 const presets = {
+  extraction: {
+    suite: 'extraction/suite.json', skill: 'extraction/SKILL.md',
+    tasks: ['extraction/tasks/wash-train.checks.mjs', 'extraction/tasks/stage-count.checks.mjs'],
+  },
   'meter-data': {
     suite: 'meter-data/suite.json', skill: 'meter-data/SKILL.md',
     tasks: ['meter-data/tasks/power-sum.checks.mjs', 'meter-data/tasks/meter-windows.checks.mjs'],

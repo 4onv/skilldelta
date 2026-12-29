@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.0 — 2026-12-29
+
+- Add an extraction preset with two executable benchmarks for loaded washes and countercurrent stage counts.
+
 ## 0.23.0 — 2026-12-27
 
 - Run offline request drift checks in GitHub Actions with counts only, including on malformed inputs.
