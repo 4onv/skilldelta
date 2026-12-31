@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.0 — 2026-12-31
+
+- Compare current provider settings with a live checkpoint or report offline using `settings-diff`. Only field names appear in the output.
+
 ## 0.24.0 — 2026-12-29
 
 - Add an extraction preset with two executable benchmarks for loaded washes and countercurrent stage counts.

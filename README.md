@@ -17,10 +17,10 @@ Run paired evaluations through a chat-completions endpoint, the bundled **Codex 
 
 ## Try it in a minute
 
-Install Node.js 22 or newer and download `4onv-skilldelta-0.24.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.24.0)
+Install Node.js 22 or newer and download `4onv-skilldelta-0.25.0.tgz`. Run the following from the download directory. [Node.js](https://nodejs.org/) · [GitHub release](https://github.com/4onv/skilldelta/releases/tag/v0.25.0)
 
 ```sh
-npm install -g ./4onv-skilldelta-0.24.0.tgz
+npm install -g ./4onv-skilldelta-0.25.0.tgz
 skilldelta demo
 ```
 
@@ -56,6 +56,8 @@ Writing a benchmark? Run `skilldelta tasks` to find the task ID and expected fil
 Use the [request drift action](docs/action.md#request-drift) to catch provider input changes in CI without logging prompts or task IDs.
 
 Check every request for changes offline. Save `skilldelta fingerprint > requests.json`, then run [`skilldelta fingerprint requests.json`](docs/cli.md#check-for-request-drift) after editing. It reports which tasks and conditions changed without printing prompts.
+
+Before repeating a study, run `skilldelta settings-diff .skilldelta/run/results.json` to check for model, adapter, timeout or token budget changes offline. [What this checks](docs/cli.md#compare-provider-settings)
 
 Inspect what the provider would receive before spending tokens. From an initialized project, use `skilldelta tasks` then [`skilldelta preview --task ID`](docs/cli.md#preview-a-request-pair). Keep the output private. It contains starter code and skill text.
 

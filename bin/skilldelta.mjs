@@ -13,6 +13,7 @@ import { atomicJson, openRunDirectory, readCheckpoint } from '../src/checkpoint.
 import { compareEvaluations, exportAttemptsCsv, listHistory, parseRegressionTolerance } from '../src/history.mjs';
 import { defaultAdapter } from '../src/provider.mjs';
 import { requestPair, fingerprint, readFingerprint, compareFingerprints } from '../src/fingerprint.mjs';
+import { compareSettings } from '../src/settings.mjs';
 import { verifyCandidate } from '../src/verify.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -45,8 +46,22 @@ async function save(report, out) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['out','suite','skill','model','endpoint','adapter','trials','seed','max-output-tokens','timeout-ms','image','config','preset','expect-plan','max-attempts','max-task-regression-pp','task','candidate','log'].map(k => [k, { type: 'string' }]).concat(['help','version','dry-run','fail-on-regression','json','resume','starter','probe-worker'].map(k => [k, { type: 'boolean' }]))) });
   if (values.version) { console.log(packageInfo.version); return; }
-  if (values.help || !positionals.length) { console.log(onboardingHelp + help + '\nSaved evaluations (read-only, no model calls):\n  skilldelta history [DIRECTORY] [--json]\n  skilldelta compare PREVIOUS.json CURRENT.json [--json] [--fail-on-regression] [--max-task-regression-pp N]\n  skilldelta export-csv RESULTS_OR_CHECKPOINT.json\nComparison requires matching evaluation inputs; only the skill may change.\n'); return; }
+  if (values.help || !positionals.length) { console.log(onboardingHelp + help + '\nSaved evaluations (read-only, no model calls):\n  skilldelta settings-diff RESULTS_OR_CHECKPOINT.json [--config FILE] [--json]\n  skilldelta history [DIRECTORY] [--json]\n  skilldelta compare PREVIOUS.json CURRENT.json [--json] [--fail-on-regression] [--max-task-regression-pp N]\n  skilldelta export-csv RESULTS_OR_CHECKPOINT.json\nComparison requires matching evaluation inputs; only the skill may change.\n'); return; }
   const [command, input] = positionals;
+  if (command === 'settings-diff') {
+    const allowed = ['config','adapter','model','max-output-tokens','timeout-ms','json'];
+    if (positionals.length !== 2 || Object.keys(values).some(k => !allowed.includes(k))) {
+      throw new Error('Usage: skilldelta settings-diff RESULTS_OR_CHECKPOINT.json [--config FILE] [--adapter NAME] [--model MODEL] [--max-output-tokens N] [--timeout-ms N] [--json]');
+    }
+    const config = await selectedConfig(values);
+    const options = { ...(config ? await loadProjectConfig(config) : {}), ...cliOptions(values) };
+    const result = compareSettings(await readCheckpoint(input), options);
+    console.log(values.json ? JSON.stringify(result) :
+      (result.match ? 'Provider settings match.' : 'Changed provider settings: ' + result.changed.join(', ')) +
+      ' Endpoint, inputs and runtime were not checked.');
+    if (!result.match) process.exitCode = 1;
+    return;
+  }
   if (command === 'preview' || command === 'fingerprint') {
     const hashes = command === 'fingerprint';
     const allowed = ['task','config','suite','skill','model','adapter','max-output-tokens','json'];

@@ -296,3 +296,14 @@ These two deterministic fixture runs should show zero change and are not model e
 | `130` / `143` | Interrupted by SIGINT / SIGTERM; saved progress can be resumed once an evaluation has started |
 
 The JSON report retains individual outcomes so CI can implement a stricter project-specific policy. Use `skilldelta --help` for command help and `skilldelta --version` for the package version.
+
+## Compare provider settings
+
+Before repeating an evaluation, compare your intended request settings to the metadata in a live checkpoint or results file.
+
+    skilldelta settings-diff .skilldelta/run/results.json
+    skilldelta settings-diff previous.json --adapter skilldelta-http-v1 --timeout-ms 90000 --json
+
+The command resolves the project config and CLI overrides exactly as for a live run. Supply a model in the config or via `--model`. It checks model, adapter (absent on older chat runs), maxOutputTokens and timeoutMs. Output lists field names only. No request bodies, model names, credentials or endpoint values are printed. A match exits 0 and a difference exits 1. Treat errors as failures. The JSON output has schemaVersion, match, changed and checked fields.
+
+No Docker, endpoint, API key or suite files are required. The reader accepts live metadata from UTF-8 JSON files up to 16 MiB. It does not validate scores or attempt records. The report omits the endpoint address. This check cannot establish full compatibility or permission to resume. Use run --resume --dry-run for the checkpoint plan check.
